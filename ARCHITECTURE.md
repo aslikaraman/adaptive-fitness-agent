@@ -4,7 +4,7 @@ The application is split into four layers. Each layer is a subpackage of `fitnes
 
 ```mermaid
 flowchart TD
-    I["interface/<br/>thin CLI + composition root (main.py)"]
+    I["interface/<br/>thin CLI + web chat UI,<br/>composition root (main.py)"]
     INF["infrastructure/<br/>OllamaAdapter, LangChain agent, prompts, JSON storage"]
     A["application/<br/>services, CoachSession State machine,<br/>interfaces LLMClient, CoachAgent, Storage, CatalogLoader"]
     D["domain/<br/>models and rules (no LangChain)"]
@@ -55,7 +55,8 @@ as it is instantiated.
 
 `fitness_agent/interface/main.py` is the **only** place that creates concrete classes. It builds
 `OllamaAdapter`, the LangChain agent, `JsonStorage` and `JsonCatalogLoader`, passes them into the
-application services and the `CoachSession` through their constructors, and starts the CLI. No other
+application services and the `CoachSession` through their constructors (`build_session()`), and
+starts the CLI. The web UI (`web.py`) uses the same `build_session()` for every browser tab. No other
 module picks an implementation, so tests can pass a `FakeLLMClient` or an in-memory storage instead.
 
 ## The other implementation issues of the Layers slide
@@ -69,8 +70,9 @@ module picks an implementation, so tests can pass a `FakeLLMClient` or an in-mem
   (the undo history, kept in memory for the running session).
 - **Layers are black boxes:** a layer is used only through its public classes and interfaces. The
   application knows `LLMClient`, not `ChatOllama`; the CLI and the web UI send input only
-  through `CoachSession.handle()`; the web UI's plan panel (`plan_view.py`) reads `session.plan`
-  and `session.profile` for display and never changes them.
+  through `CoachSession.handle()`. For display only, the web UI also reads `session.plan` and
+  `session.profile` (the plan panel, `plan_view.py`), the current state (to show the menu buttons)
+  and whether the adaptation history is empty (to show "Undo"); it never changes them.
 
 ## How the rule is enforced
 
@@ -98,4 +100,4 @@ A violation fails the test suite, so the layers cannot erode unnoticed. The numb
 | adaptation rule | new filter in `domain/` | business rule |
 | LLM provider (e.g. Groq) | new class in `infrastructure/` implementing `LLMClient`; switch it in `main.py` | external detail |
 | storage format | new class in `infrastructure/` implementing `Storage` | external detail |
-| menu option or question | a state in `application/states.py`; the CLI only passes input to `CoachSession` | conversation flow |
+| menu option or question | a state in `application/states.py`; the CLI and the web UI only pass input to `CoachSession` (a new menu option also gets a quick button in `web.py`) | conversation flow |

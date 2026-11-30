@@ -10,9 +10,7 @@ from pydantic import ValidationError
 
 from fitness_agent.domain.models import Exercise, UserProfile
 from fitness_agent.domain.plan import PlannedExercise, Session, TrainingPlan, Week
-from fitness_agent.domain.strategies import PlanningStrategy
-
-MAX_SESSIONS_PER_WEEK = 6  # at least one rest day
+from fitness_agent.domain.strategies import MAX_SESSIONS_PER_WEEK, PlanningStrategy
 
 
 class PlanValidationError(Exception):

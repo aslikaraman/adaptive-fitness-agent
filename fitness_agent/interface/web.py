@@ -6,8 +6,9 @@ It does exactly what ``cli.py`` does, only over HTTP instead of a terminal:
 * pass every message the user types, unchanged, to ``CoachSession.handle(text)``;
 * show the reply.
 
-Next to the chat, a side panel shows the current plan, one tab per week (``plan_view``). It
-only reads ``session.plan`` and ``session.profile``; the quick buttons send the same "1", "2",
+Next to the chat, a side panel shows the current plan, one tab per week (``plan_view``). For
+display it only reads ``session.plan``, ``session.profile``, the current state and whether the
+undo history is empty; the quick buttons send the same "1", "2",
 "3", "q" that the menu asks for, and "Undo" is shown only while there is a change to undo. At
 the menu, the chat shows the coach's news but not the typed menu and the plan text again: the
 buttons and the panel show those (``for_buttons``). So the
@@ -142,18 +143,6 @@ def for_buttons(text: str, plan: TrainingPlan | None) -> str:
     return text.strip() or PLAN_NOTE
 
 
-def chat_once(session: CoachSession, message: str, history: list | None) -> list[Message]:
-    """Add the user's message and the coach's reply to the chat history.
-
-    This is the whole bridge between Gradio and the application: one message in, one reply
-    out. Nothing here reads or changes the plan.
-    """
-    history = as_messages(history)
-    history.append({"role": "user", "content": message})
-    history.append({"role": "assistant", "content": as_markdown(reply_to(session, message))})
-    return history
-
-
 class Tab:
     """The session of one browser tab: built and started when the page loads.
 
@@ -224,10 +213,6 @@ class Tab:
     def onboarding(self) -> bool:
         """The user is (re)doing the onboarding, so the old plan no longer applies."""
         return isinstance(self.conversation().state, OnboardingState)
-
-    def send(self, message: str, history: list | None) -> list[Message]:
-        """Both steps in one call (used by the tests and by any non-streaming caller)."""
-        return self.answer(self.post(message, history))
 
     def controls(self) -> tuple:
         """Visibility of the quick-button row and of the undo button."""

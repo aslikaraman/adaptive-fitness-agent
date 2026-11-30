@@ -25,7 +25,7 @@ All libraries, models, tools and other resources used in this project. Everythin
 |---|---|---|---|
 | [pytest](https://github.com/pytest-dev/pytest) | 9.2.0 | MIT | Tests |
 | [pytest-cov](https://github.com/pytest-dev/pytest-cov) | 7.1.0 | MIT | Test coverage |
-| [pylint / pyreverse](https://github.com/pylint-dev/pylint) | 4.1.4 | GPL-2.0-or-later | Class diagram generated from the code |
+| [pylint / pyreverse](https://github.com/pylint-dev/pylint) | 4.1.4 | GPL-2.0-or-later | Code quality checks; pyreverse generates the class diagram from the code |
 | [radon](https://github.com/rubik/radon) | 6.0.1 | MIT | Cyclomatic complexity |
 | [cohesion](https://github.com/mschwager/cohesion) | 1.2.0 | GPL-3.0 | Class cohesion (LCOM) |
 | [import-linter](https://github.com/seddonym/import-linter) | 2.16 | BSD-2-Clause | Checking layer rules (coupling) |
@@ -55,7 +55,7 @@ The development tools are only run on our code; they are not part of the applica
 |---|---|
 | Visual Paradigm Community Edition (free for non-commercial use) | UML class and sequence diagrams |
 | [Mermaid](https://mermaid.js.org) (MIT, rendered by GitHub) | Sketch diagrams in the Markdown documents |
-| Claude Code (Anthropic) | AI assistance, see [AI_USAGE.md](AI_USAGE.md) |
+| Claude Code (Anthropic), Arena.ai Agent Mode | AI assistance, see [AI_USAGE.md](AI_USAGE.md) |
 
 ## Images and visualizations in the slides
 

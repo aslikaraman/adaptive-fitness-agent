@@ -46,7 +46,7 @@ def test_the_factory_rejects_an_unknown_goal():
 @pytest.mark.parametrize("days, age, expected", [(7, 30, 6), (6, 16, 4), (2, 30, 2)])
 def test_session_days_keep_a_rest_day_and_the_minor_cap(days, age, expected):
     """At most 6 sessions (one rest day); a minor at most 4; one session per day."""
-    session_days = StrengthStrategy().session_days(profile(days=days, age=age))
+    session_days = [day for day, _ in StrengthStrategy().sessions(profile(days=days, age=age))]
     assert len(session_days) == expected == len(set(session_days))
 
 
@@ -159,7 +159,7 @@ def test_load_filter_respects_the_no_increase_flag_of_earlier_filters():
 
 
 def test_a_knee_injury_from_a_note_keeps_every_knee_stressing_squat_out():
-    """Rahul's B3: the injury written as a note filters the pool like a region does."""
+    """An injury written as a note filters the pool like a region does."""
     from_note = UserProfile(age=30, fitness_level="intermediate", goal="strength",
                             days_per_week=3, equipment=["dumbbells", "barbell"],
                             injury_notes=["my knee hurts when I squat"])

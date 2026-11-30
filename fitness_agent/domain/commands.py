@@ -9,10 +9,10 @@ dropped are never changed (FUNCTIONAL_FLOW.md §6.3).
 from abc import ABC, abstractmethod
 from collections.abc import Iterator
 
-from fitness_agent.domain.plan import PlanMemento, PlannedExercise, Session, TrainingPlan, Week
+from fitness_agent.domain.plan import (MIN_SETS, PlanMemento, PlannedExercise, Session,
+                                       TrainingPlan, Week)
 
 MIN_TIMED_LOAD = 5
-MIN_SETS = 2
 
 
 def round_load(load: float, load_type: str) -> float:

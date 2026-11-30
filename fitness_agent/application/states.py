@@ -294,7 +294,7 @@ class FeedbackState(AskingState):
         self._choices = [(week.number, s) for week in session.plan.weeks
                          for s in week.sessions if s.status == "planned"][:7]
         if not self._choices:
-            session.say("All sessions are done. Choose 2 for a new plan.")
+            session.say("All sessions are done. Choose 'New plan' (2) to start a new plan.")
             return PlanReviewState()
         options = "\n".join(f"{i}) {describe_session(w, s)}"
                             for i, (w, s) in enumerate(self._choices, start=1))

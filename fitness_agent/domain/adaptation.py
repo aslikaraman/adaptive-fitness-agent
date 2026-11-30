@@ -26,7 +26,7 @@ from fitness_agent.domain.commands import (AdjustVolumeCommand, PlanCommand, Rem
                                            RescheduleCommand, SwapExerciseCommand)
 from fitness_agent.domain.commands import round_load as rounded
 from fitness_agent.domain.models import Exercise, Feedback, UserProfile
-from fitness_agent.domain.plan import PlannedExercise, Session, TrainingPlan, Week
+from fitness_agent.domain.plan import MIN_SETS, PlannedExercise, Session, TrainingPlan, Week
 from fitness_agent.domain.strategies import PlanningStrategy
 
 Classification = Literal["SAFETY", "TOO_HARD_SEVERE", "TOO_HARD", "ON_TARGET", "TOO_EASY",
@@ -48,11 +48,10 @@ TIME_STEP_UP = 1.1
 TIME_STEP_DOWN = 0.9
 RESTART_LOAD = 0.7
 REP_STEP_DOWN = 2
-MIN_SETS = 2
 MIN_REPS = 1
 
-HINT_INCOMPLETE = ("Plan unchanged. If time is the problem, choose 'Redo onboarding' with "
-                   "fewer days per week.")
+HINT_INCOMPLETE = ("Plan unchanged. If time is the problem, choose 'New plan' and give fewer "
+                   "days per week.")
 COULD_NOT_ADAPT = "The plan could not be adapted this time. Your feedback is saved; try again."
 SEE_PROFESSIONAL = ("You reported pain. We changed the exercise and lowered the load. If the "
                     "pain is sharp, in a joint, or still there at your next session, stop "
@@ -176,11 +175,6 @@ def find_session(plan: TrainingPlan, session_ref: str) -> tuple[Week, Session]:
     raise AdaptationError(f"the plan has no session {session_ref}")
 
 
-def weekly_sets(week: Week) -> int:
-    """The sets of one week."""
-    return sum(exercise.sets for session in week.sessions for exercise in session.exercises)
-
-
 # ----------------------------------------------------------------- one load step
 def step_up(context: AdaptationContext, planned: PlannedExercise) -> tuple[int, int, float]:
     """One load step up as (sets delta, reps delta, load factor); (0, 0, 1.0) means nothing."""
@@ -220,7 +214,7 @@ def may_increase(context: AdaptationContext, planned: PlannedExercise, adds_set:
         return False
     if adds_set and context.strategy is not None:
         _, maximum = context.strategy.weekly_set_limits(context.profile)
-        if weekly_sets(context.week) >= maximum:
+        if context.week.total_sets() >= maximum:
             return False
     return True
 
@@ -238,7 +232,7 @@ def may_decrease(context: AdaptationContext, loses_set: bool) -> bool:
     if not loses_set or context.strategy is None or context.week is None:
         return True
     minimum, _ = context.strategy.weekly_set_limits(context.profile)
-    return weekly_sets(context.week) > minimum
+    return context.week.total_sets() > minimum
 
 
 # ----------------------------------------------------------------------- filters

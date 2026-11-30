@@ -48,7 +48,8 @@ class LLMClient(ABC):
 
     @abstractmethod
     def explain_changes(self, changes: list[str]) -> str:
-        """Explain in two sentences what changed and why (one entry per rule that fired).
+        """Explain in two sentences what changed and why, only from the given facts (the
+        filters' messages and the rules that fired).
 
         Raises LLMError when the model is unavailable.
         """

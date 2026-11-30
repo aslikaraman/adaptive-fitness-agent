@@ -4,8 +4,6 @@ Team project for **Design Patterns UE (WS 2026/27, TU Graz)** – Example Projec
 an agentic AI fitness coach built with LangChain. It onboards the user, generates a
 training plan, asks about past workouts and adapts the plan to the answers.
 
-> Status: implementation phase. The app runs end to end in the terminal and in a web chat UI.
-
 ## Requirements
 
 - Python 3.11+ (we use 3.12)
@@ -56,8 +54,8 @@ Delete `data/` to start again as a new user.
    up or down, a safer exercise after pain, a missed session moved), and the coach explains why.
 4. **Undo last change** (web: button, shown after a change; CLI: `3`) restores the plan as it was
    before the last workout log.
-5. **New plan** (web: button, CLI: `2`) starts the onboarding again; **Quit** (CLI: `q`) ends the
-   session. The plan stays saved.
+5. **New plan** (web: button, CLI: `2`) starts the onboarding again; **Quit** (web: button, CLI: `q`)
+   ends the session. The plan stays saved.
 
 ## Running the tests
 
@@ -76,7 +74,8 @@ pytest -m ollama
 ## Baseline (`v0-baseline`)
 
 The git tag `v0-baseline` holds a deliberately naive single-file version of the app (one God object,
-if/else mode handling, copy-pasted prompts) with the same features and rules. **It is not the
+if/else mode handling, copy-pasted prompts) with the same core features: the same questions and
+adaptation rules, in the terminal only. **It is not the
 submission**: it is the "before" version for our metrics and the source of our anti-pattern examples.
 It is not part of the `main` branch. View it on GitHub:
 [v0-baseline](https://github.com/aslikaraman/adaptive-fitness-agent/tree/v0-baseline), or check it
@@ -91,5 +90,5 @@ git worktree add ../afa-baseline v0-baseline   # separate folder, main stays unt
 - [PATTERNS.md](PATTERNS.md) – the patterns we use, why, and the patterns we rejected
 - [ARCHITECTURE.md](ARCHITECTURE.md) – the four layers, the dependency rule and how it is checked
 - [FUNCTIONAL_FLOW.md](FUNCTIONAL_FLOW.md) – what the system does, step by step (onboarding → plan → feedback → adaptation)
-- [AI_USAGE.md](AI_USAGE.md) – log of every AI tool use (source for the AI Usage Cards)
+- [AI_USAGE.md](AI_USAGE.md) – AI Usage Cards: every AI tool use, one card per working session
 - [RESOURCES.md](RESOURCES.md) – external libraries, models and other resources

@@ -2,7 +2,8 @@
 
 It builds the infrastructure implementations (OllamaAdapter, the LangChain agent, JSON
 storage, the catalog loader), passes them into the application layer through its interfaces,
-and starts the CLI. No other module chooses a concrete implementation.
+and starts the CLI; the web UI (web.py) uses the same build_session(). No other module
+chooses a concrete implementation.
 
 Run the CLI with:     python -m fitness_agent.interface.main
 Run the web UI with:  python -m fitness_agent.interface.web

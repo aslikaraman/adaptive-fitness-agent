@@ -1,4 +1,5 @@
-"""CoachSession: the Context of the State pattern and the only entry point for the CLI."""
+"""CoachSession: the Context of the State pattern and the only entry point for both user
+interfaces (CLI and web UI)."""
 
 from fitness_agent.application.adaptation import AdaptationService
 from fitness_agent.application.coach_agent import CoachAgent
@@ -9,7 +10,7 @@ from fitness_agent.application.storage import Storage
 
 
 class CoachSession:
-    """Holds the current state and the user's data; the CLI passes every input line to it."""
+    """Holds the current state and the user's data; the user interface passes every input to it."""
 
     def __init__(self, onboarding: OnboardingService, planner: PlanService, storage: Storage,
                  adaptation: AdaptationService, agent: CoachAgent | None = None) -> None:

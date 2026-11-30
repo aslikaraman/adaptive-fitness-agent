@@ -404,7 +404,7 @@ def test_without_a_plan_the_service_says_so():
 
 
 def test_too_easy_on_the_last_session_of_an_exercise_says_why_nothing_is_raised():
-    """Rahul's B8: in week 4 an exercise may have no later session; the coach says so
+    """In week 4 an exercise may have no later session; the coach says so
     instead of reporting a step up that changes nothing."""
     plan = plan_for(STRENGTH)
     for week in plan.weeks[:3]:

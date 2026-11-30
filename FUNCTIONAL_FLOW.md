@@ -35,13 +35,13 @@ unavailable. Each retry re-prompts with the specific error.
 | Actor / component | Layer | Responsibility |
 |---|---|---|
 | **User (trainee)** | – | Enters profile, views plan, gives feedback, can undo the last change |
-| **CLI** | interface | Shows the current state and reads input; no business logic |
+| **CLI and web chat UI** | interface | Show the current state and read input; no business logic. The web UI also shows the plan in a side panel and offers the menu choices as buttons |
 | **Composition root** (`interface/main.py`) | interface | Creates the concrete objects and passes them in |
-| **CoachSession + states** | application | Controls the phases: onboarding, plan review, feedback, adaptation (State pattern); the CLI talks only to `CoachSession` |
+| **CoachSession + states** | application | Controls the phases: onboarding, plan review, feedback, adaptation (State pattern); both user interfaces talk only to `CoachSession` |
 | **Application services** | application | Use cases called by the states (§10), including the LLM retry loop |
 | **CoachAgent** (LangChain agent) | infrastructure (interface in application) | Turns free-text feedback into a structured `Feedback` via tools |
 | **LLMClient / OllamaAdapter** | infrastructure (interface in application) | Wraps the model (Adapter): `extract_profile()`, `generate_plan()`, `summarize_plan()`, `explain_changes()` |
-| **Storage / JsonStorage** | infrastructure (interface in application) | Saves and loads profile, plan, feedback and change history as JSON |
+| **Storage / JsonStorage** | infrastructure (interface in application) | Saves and loads profile, plan and feedback as JSON (the change history stays in memory, §6.5) |
 | **CatalogLoader / JsonCatalogLoader** | infrastructure (interface in application) | Loads `resources/exercise_catalog.json` into a list of `Exercise` objects |
 | **StrategyFactory → PlanningStrategy** | domain | Encodes *what a good plan looks like* for one goal (split, volume, rep ranges, weekly progression) |
 | **TrainingPlanBuilder** | domain | Assembles the `TrainingPlan` Composite step by step (for the LLM draft and the fallback) and runs the validation gate |
@@ -51,7 +51,7 @@ unavailable. Each retry re-prompts with the specific error.
 
 ---
 
-## 2. Core data model (logical — field names, not final schema)
+## 2. Core data model (field names as in the code)
 
 ```text
 UserProfile
@@ -67,7 +67,7 @@ Exercise (catalog entry)
   required_equipment[], contraindicated_regions[],
   is_compound (bool), default_rep_range, load_type (kg|bw|time), level
 
-TrainingPlan (Composite root)
+TrainingPlan (holds the weeks; Memento originator)
   weeks[], coach_summary (text), llm_generated (bool),
   held_patterns {movement_pattern: last_held_week},
   last_increase_week {exercise_id: week}
@@ -75,14 +75,14 @@ TrainingPlan (Composite root)
      └─ Session (Composite)    day_of_week, focus (e.g. "push"),
                                status (planned|done|missed|dropped), exercises[]
         └─ PlannedExercise (Leaf)  exercise_id, load_type (kg|bw|time, copied from the catalog),
-                                   sets, reps, load (kg | 0 for bodyweight | seconds), rest_s, notes
+                                   sets, reps, load (kg | 0 for bodyweight | seconds), rest_s
 
-  Every level implements: total_volume() (sets × reps), duration() (seconds),
-  scale_intensity(factor)
+  Week, Session and PlannedExercise share total_sets(): the leaf returns its sets, a composite
+  adds up its children (used by the Builder's weekly set limits and the adaptation guardrails)
 
 Feedback
   session_ref, rpe (1..10), pain (bool), pain_region?,
-  all_sets_done (bool), completed_sets?, missed_sessions (0..n), note?
+  all_sets_done (bool), completed_sets?, missed_sessions (0..n)
 
 PlanDraft (structured output of LLMClient.generate_plan(): week 1 only)
   sessions[] ({focus?, exercise_ids[]}) — the LLM only chooses the exercises; the focus of each
@@ -96,7 +96,8 @@ PlanMemento
   snapshot of the TrainingPlan before a change, plus the reason (which rule fired)
 
 HistoryEntry
-  one feedback cycle: the plan and its commands[] (in execution order)
+  one feedback cycle: the plan and its commands[] (in execution order); kept in memory by
+  AdaptationService as a (plan, commands) pair
 ```
 
 **Exercise catalog:** `resources/exercise_catalog.json`, our own hand-curated file (not model-generated)
@@ -113,7 +114,7 @@ in `execute()` before changing anything and restores it in `undo()`. Because `he
 
 ## 3. Flow F1 — Onboarding → `UserProfile`
 
-**Trigger:** first start (no saved profile), or the user chooses "Redo onboarding".
+**Trigger:** first start (no saved profile), or the user chooses "New plan" (CLI: `2`).
 **State:** `OnboardingState`.
 
 1. `OnboardingState` asks for six inputs (the CLI shows the questions): **age**, **fitness level**, **goal**, **available days/week**,
@@ -154,7 +155,7 @@ in `execute()` before changing anything and restores it in `undo()`. Because `he
 **Edge cases:** 7 days/week → still at least one rest day is scheduled (max 6 sessions, §6.4).
 No equipment at all → allowed; the strategy restricts the pool to bodyweight exercises.
 Injury that blocks a whole movement pattern → the strategy substitutes within the pattern or, if nothing
-is safe, omits the pattern and says so in the summary.
+is safe, leaves the pattern out and fills the session with other allowed exercises.
 
 ---
 
@@ -170,7 +171,7 @@ is safe, omits the pattern and says so in the summary.
    - split template mapped onto `days_per_week` (e.g. strength: 3 days → push / pull / legs; 4 days →
      upper / lower ×2),
    - the movement patterns of each session's focus and the number of exercises per session,
-   - rep ranges, rest times, session duration budget,
+   - rep ranges and rest times,
    - the limits used by the Builder and the adaptation guardrails (weekly sets min/max),
    - the weekly progression rule used to derive weeks 2–4 (step 4).
 
@@ -213,16 +214,18 @@ is safe, omits the pattern and says so in the summary.
 
 8. **Save** the plan through `Storage`. The change history starts empty.
 
-**Output:** the `TrainingPlan` shown in the CLI (week × session × exercises), plus the coach summary.
+**Output:** the `TrainingPlan` with the coach summary, shown in the CLI (week × session × exercises) or
+in the web UI's plan panel (one tab per week).
 
 ---
 
 ## 5. Flow F3 — Feedback after a session
 
-**Trigger:** the user finishes (or skips) a session and chooses "Give feedback".
+**Trigger:** the user finishes (or skips) a session and chooses "Give feedback" (CLI: `1`, web UI: "Log a workout").
 **State:** `FeedbackState`.
 
-1. The user first picks which planned session they did (the next planned sessions are offered).
+1. The user first picks which planned session they did (up to 7 next planned sessions are offered,
+   one per line, e.g. "1) Week 1 · Mon · Push").
    Then they can describe the session in free text (e.g. "squats were brutal and my knee hurt, skipped
    Thursday"). The **LangChain agent** reads it and calls the `submit_feedback` tool with structured
    arguments. Its other tools are `get_profile`, `get_current_plan` and `undo_last_change`; no tool
@@ -311,12 +314,12 @@ set** instead (within the rep range; at the top of the range: no change).
 
 | Precedence | Condition | Action |
 |---|---|---|
-| **1** | `pain = true` (`SafetyFilter`) | **Offending exercises** = exercises of the logged session whose `contraindicated_regions` contains `pain_region`. Each one is swapped (`SwapExerciseCommand`) for the first catalog exercise with the same movement pattern that is in the allowed pool and not contraindicated for `pain_region`; the replacement starts at **70 % of the old load** (kg) or the bottom of its rep range (other load types). No safe alternative → the exercise is removed from the remaining sessions and the summary says so. **No exercise matches** the region → every exercise of the session gets −1 load step. The patterns of the offending exercises are **held** until the end of the next week (`held_patterns`). Sets `no_increase = true` and `see_professional = true`. |
+| **1** | `pain = true` (`SafetyFilter`) | **Offending exercises** = exercises of the logged session whose `contraindicated_regions` contains `pain_region`. Each one is swapped (`SwapExerciseCommand`) for the first catalog exercise with the same movement pattern that is in the allowed pool and not contraindicated for `pain_region`; the replacement starts at **70 % of the old load** (kg) or the bottom of its rep range (other load types). No safe alternative → the exercise is removed from the remaining sessions and the coach says so. **No exercise matches** the region → every exercise of the session gets −1 load step. The patterns of the offending exercises are **held** until the end of the next week (`held_patterns`). Sets `no_increase = true` and `see_professional = true`. |
 | **2** | TOO_HARD_SEVERE | **Deload:** every exercise of the session −1 set (minimum 2 sets); exercises already at 2 sets get −1 load step instead. Rest intervals stay the same. |
 | **3** | TOO_HARD | The exercise with the **highest volume** (sets × reps; tie → the first in the session) gets −1 set; if it already has 2 sets, −1 load step instead. The rest of the plan stays the same. |
 | **4** | ON_TARGET | **No change.** The built-in weekly progression continues. |
 | **5** | TOO_EASY | Every exercise of the session +1 load step, unless an increase is forbidden (§6.4). An exercise with no later session in the plan has nothing to raise; the coach says so. |
-| **6** | INCOMPLETE_LOW | **No change.** The CLI shows the hint: "Plan unchanged. If time is the problem, choose 'Redo onboarding' with fewer days per week." |
+| **6** | INCOMPLETE_LOW | **No change.** The coach shows the hint: "Plan unchanged. If time is the problem, choose 'New plan' and give fewer days per week." |
 | **–** | `missed_sessions = n > 0` (`ScheduleFilter`) | The missed sessions are the latest *n* planned sessions of the current week before the logged session. Each is moved (`RescheduleCommand`) to the next free day of the same week after the logged session, if the week still keeps at least one rest day. If no such day exists, the session gets status `dropped` and `no_increase = true` for this cycle. |
 
 Only **one** load rule (1–6) is applied per cycle, and rule 1 always wins.
@@ -347,8 +350,9 @@ Always:
 2. The updated plan is saved through `Storage`; the history is kept in memory for the running session.
 3. `LLMClient.explain_changes()` writes a two-sentence explanation of *what changed and why* (1 attempt).
    On failure → a templated sentence derived from the rule that fired.
-4. The CLI shows the messages of the filters, the explanation, the updated plan (e.g. the
-   INCOMPLETE_LOW hint) and — if `see_professional = true` — this text: *"You reported pain. We changed
+4. The coach shows the messages of the filters (e.g. the INCOMPLETE_LOW hint), the explanation and
+   the updated plan (the CLI prints it, the web UI refreshes its plan panel), and — if
+   `see_professional = true` — this text: *"You reported pain. We changed
    the exercise and lowered the load. If the pain is sharp, in a joint, or still there at your next
    session, stop training that area and see a doctor or physiotherapist. This app does not diagnose
    injuries."*
@@ -401,30 +405,33 @@ Always:
 ```mermaid
 sequenceDiagram
     participant U as User
-    participant CLI as CLI
+    participant UI as CLI / web UI
     participant S as CoachSession (FeedbackState / AdaptationState)
     participant A as CoachAgent (LangChain)
+    participant AS as AdaptationService
     participant P as Adaptation pipeline
     participant C as Commands
     participant L as LLMClient (qwen3)
     participant ST as Storage (JSON)
 
-    U->>CLI: "squats were brutal, knee hurt"
-    CLI->>S: handle(input)
-    S->>A: interpret(text)
-    A->>A: tool call submit_feedback(rpe, pain, region, ...)
+    U->>UI: "squats were brutal, knee hurt"
+    UI->>S: handle(input)
+    S->>A: interpret(text, session_ref)
+    A->>A: tool call submit_feedback(difficulty, pain_location, ...)
     A-->>S: Feedback
     S->>ST: save_feedback(Feedback)
-    S->>P: run(AdaptationContext)
+    S->>AS: adapt(Feedback)
+    AS->>P: run(AdaptationContext)
     P->>P: SafetyFilter → ScheduleFilter → LoadFilter
-    P-->>S: context with [SwapExerciseCommand, AdjustVolumeCommand, ...]
-    S->>C: execute() each, in order
+    P-->>AS: context with [SwapExerciseCommand, AdjustVolumeCommand, ...]
+    AS->>C: execute() each, in order (one history entry, kept in memory)
     C->>C: store PlanMemento, change plan
-    S->>ST: save_plan(plan, history)
-    S->>L: explain_changes(changes)
-    L-->>S: 2-sentence rationale (or template)
-    S-->>CLI: updated plan + rationale + messages (+ see_professional)
-    CLI-->>U: messages, explanation, updated plan
+    AS->>ST: save_plan(plan)
+    AS->>L: explain_changes(facts)
+    L-->>AS: 2-sentence rationale (or template)
+    AS-->>S: messages + rationale (+ see_professional)
+    S-->>UI: messages, explanation, updated plan
+    UI-->>U: messages, explanation, updated plan
 ```
 
 ---
@@ -447,17 +454,18 @@ flowchart TD
     G --> H{Schema + constraints + volume + structure OK?}
     H -->|no, attempt < 3| F
     H -->|no, 3 attempts| I[Deterministic fallback via Builder]
-    H -->|yes| K[Save plan via Storage]
-    I --> K
-    K --> L[Coach summary - LLM or template]
-    L --> M[TrainingPlan shown in CLI]
+    H -->|yes| L[Coach summary - LLM or template]
+    I --> L
+    L --> K[Save plan via Storage]
+    K --> M[TrainingPlan shown in the CLI or the web UI]
 ```
 
 ---
 
 ## 10. Application services
 
-The CLI passes every input to `CoachSession.handle(input)`; the current state calls these services.
+The CLI and the web UI pass every input to `CoachSession.handle(input)`; the current state calls these
+services.
 
 | Service call | Flow | Purpose |
 |---|---|---|
@@ -478,11 +486,11 @@ The CLI passes every input to `CoachSession.handle(input)`; the current state ca
 | **State** | §3–§6 — `OnboardingState`, `PlanReviewState`, `FeedbackState`, `AdaptationState`; each returns the next state |
 | **Adapter** | §3.2, §4.4 — `OllamaAdapter` implements `LLMClient`; the domain never imports LangChain |
 | **Strategy + Factory Method** | §4.1–4.2 — one planning strategy per goal; `StrategyFactory` picks it |
-| **Composite** | §2 — `TrainingPlan → Week → Session → PlannedExercise`; same operations at every level |
+| **Composite** | §2 — `TrainingPlan → Week → Session → PlannedExercise`; `total_sets()` at every level |
 | **Builder** | §4.5 — `TrainingPlanBuilder` assembles the Composite step by step for two callers (LLM draft, fallback); `build()` runs the validation gate |
 | **Pipes & Filters** | §6.1 — `SafetyFilter → ScheduleFilter → LoadFilter`, common `process()` interface, `AdaptationContext` as data format |
 | **Command + Memento** | §6.5 — every change is a Command storing a Memento; undo restores the last feedback cycle |
-| **Template Method** | §6.5 — `PlanCommand.execute()` stores the Memento, then calls `_apply()`, which each Command implements |
+| **Template Method** | §6.5 — `PlanCommand.execute()` stores the Memento, then calls `_apply()`, which each Command implements; also `AskingState` (§3, §5) and `SplitStrategy` (§4) |
 | **Retry with Fallback** | §0, §3, §4.5–4.6 — at most 3 attempts per structured LLM step, then a deterministic fallback |
 | **Tool-calling agent** | §5 — the LangChain agent turns free text into a `Feedback` through its four tools |
 
@@ -508,7 +516,9 @@ Scenario tests (run without a real LLM, using `FakeLLMClient`):
 | RPE 8, no pain | highest-volume exercise −1 set (or −1 load step at 2 sets) |
 | RPE 8 after a previous RPE 8 | deload: every exercise −1 set (minimum 2) |
 | RPE 10, no pain | deload: every exercise −1 set (minimum 2) |
-| Knee pain reported | offending exercise swapped (70 % load), pattern held, no load increase anywhere, `see_professional = true` |
+| Knee pain reported | offending exercise swapped (70 % load; a squat for the knee-friendly high-box squat), pattern held, no load increase anywhere, `see_professional = true` |
+| Pain, no safe exercise of the same pattern | exercise removed from the remaining sessions, the coach says so |
+| Injury written as a note naming a region ("my knee hurts") | filtered like that region: no knee-stressing exercise in the plan |
 | Pain in a region no exercise is tagged for | every exercise −1 load step, no swap, `see_professional = true` |
 | RPE 4, sets incomplete | plan unchanged, hint shown |
 | 1 missed session, free day available | session moved, rest day kept |

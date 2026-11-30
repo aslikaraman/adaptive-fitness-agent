@@ -10,11 +10,23 @@ from fitness_agent.interface.plan_view import (HOW_IT_WORKS, NEW_PROFILE, curren
                                                exercise_name, render_header, render_week)
 from fitness_agent.interface.web import (GOODBYE, MORE, QUICK_REPLIES, SEND, SENDING, START_ERROR,
                                          THINKING, Tab, answered, as_markdown, as_messages,
-                                         PICK_A_BUTTON, PLAN_NOTE, build_demo, chat_once,
+                                         PICK_A_BUTTON, PLAN_NOTE, build_demo,
                                          ASSETS, for_buttons, main, opened, posted)
 from tests.fakes import InMemoryStorage
 from tests.test_scenarios import STRENGTH, plan_for
 from tests.test_session import PROFILE, make_plan, make_session
+
+
+def send(tab, message, history):
+    """One message through both steps of the page: post it, then answer it."""
+    return tab.answer(tab.post(message, history))
+
+
+def chat_once(session, message, history):
+    """One message to a session in a new tab, as the page would show it."""
+    tab = Tab(lambda: session)
+    tab.session = session  # already "started" (EchoSession needs no start)
+    return send(tab, message, history)
 
 
 class History:
@@ -91,9 +103,9 @@ def test_tab_starts_its_session_once_and_ignores_empty_messages():
     """One session per browser tab; an empty message changes nothing."""
     session = EchoSession()
     tab = Tab(lambda: session)
-    assert not tab.send("  ", [])
-    tab.send("hi", [])
-    assert tab.send("again", []) == [{"role": "user", "content": "again"},
+    assert not send(tab, "  ", [])
+    send(tab, "hi", [])
+    assert send(tab, "again", []) == [{"role": "user", "content": "again"},
                                      {"role": "assistant", "content": "echo again"}]
     assert session.starts == 1
 
@@ -242,8 +254,8 @@ def test_at_the_menu_the_buttons_and_the_panel_replace_menu_and_plan_text():
     tab = Tab(lambda: session)
     greeting = tab.greet()[0]["content"]
     assert greeting == PLAN_NOTE and "1) Give feedback" not in greeting
-    assert tab.send("5", [])[-1]["content"] == PICK_A_BUTTON
-    undone = tab.send("3", [])[-1]["content"]
+    assert send(tab, "5", [])[-1]["content"] == PICK_A_BUTTON
+    undone = send(tab, "3", [])[-1]["content"]
     assert undone.startswith("Undone: test change") and "1) Give feedback" not in undone
     assert "push_up" not in undone and PLAN_NOTE in undone
 
@@ -255,7 +267,7 @@ def test_the_cli_text_is_unchanged_outside_the_menu():
 
 
 def test_a_second_message_while_the_first_is_answered_is_ignored():
-    """Rahul's B4: a double click on a quick button sends the choice only once."""
+    """A double click on a quick button sends the choice only once."""
     session = EchoSession()
     tab = Tab(lambda: session)
     history = tab.post("1", [])
@@ -266,7 +278,7 @@ def test_a_second_message_while_the_first_is_answered_is_ignored():
 
 
 def test_main_lets_gradio_serve_the_icons_from_any_working_directory(monkeypatch):
-    """Rahul's B5: the assets folder is an allowed path."""
+    """The assets folder is an allowed path, so the icons load from any working directory."""
     seen = {}
     monkeypatch.setattr(gr.Blocks, "launch", lambda self, **kwargs: seen.update(kwargs))
     main(EchoSession, prevent_thread_lock=True)

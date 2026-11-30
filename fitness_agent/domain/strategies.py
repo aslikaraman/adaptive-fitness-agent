@@ -15,7 +15,7 @@ from abc import ABC, abstractmethod
 from pydantic import BaseModel, Field
 
 from fitness_agent.domain.models import Exercise, UserProfile
-from fitness_agent.domain.plan import PlannedExercise
+from fitness_agent.domain.plan import MIN_SETS, PlannedExercise
 
 MAX_WEEKS = 4
 REST_DAYS_PER_WEEK = 1
@@ -54,10 +54,6 @@ class PlanningStrategy(ABC):
     def sessions(self, profile: UserProfile) -> list[tuple[int, str]]:
         """The (day of the week 1-7, focus) of every session, with at least one rest day."""
 
-    def session_days(self, profile: UserProfile) -> list[int]:
-        """The days of the week that get a session."""
-        return [day for day, _ in self.sessions(profile)]
-
     @abstractmethod
     def constraints(self, profile: UserProfile) -> str:
         """The plan skeleton written as prompt text: sessions, focus and exercises per session."""
@@ -82,13 +78,13 @@ class PlanningStrategy(ABC):
 class SplitStrategy(PlanningStrategy):
     """The shared behaviour of the three goal strategies (Template Method).
 
-    A subclass supplies the goal's tables and numbers: the SPLIT (available days -> sessions),
+    A subclass supplies the goal's tables and numbers: SPLITS (available days -> sessions),
     FOCUS_PATTERNS (the movement patterns of one focus, compounds first), the set/rep/rest
     numbers, the start loads, the weekly limits and, if the goal deviates from the default
     progression, one of the hooks _week_two(), _week_three() or _deload().
     """
 
-    GOAL: str = ""
+    # the same for every goal
     EXERCISES_PER_SESSION: int = 4
 
     # available days per week -> ((day of week, focus), ...)
@@ -97,8 +93,8 @@ class SplitStrategy(PlanningStrategy):
     FOCUS_PATTERNS: dict[str, tuple[str, ...]] = {}
 
     # (sets, reps, rest_s) for compound and for isolation exercises
-    COMPOUND: tuple[int, int, int] = (3, 5, 180)
-    ISOLATION: tuple[int, int, int] = (3, 10, 90)
+    COMPOUND: tuple[int, int, int]
+    ISOLATION: tuple[int, int, int]
     # seconds per timed exercise for (level, "cardio" or "short"): a cardio exercise is one
     # long bout, anything else (plank, carry, wall sit) is a few short ones
     TIMED_SECONDS: dict[tuple[str, str], int] = {}
@@ -106,11 +102,10 @@ class SplitStrategy(PlanningStrategy):
     START_LOAD: dict[tuple[str, bool], float] = {}
 
     # progression: the most reps a set may reach, the load step of week 3 and the deload of week 4
-    REP_CEILING: int = 8
+    REP_CEILING: int
     LOAD_STEP: float = 0.025
     DELOAD_SETS: int = 1
     DELOAD_LOAD: float = 0.9
-    MIN_SETS: int = 2
     # a minor trains with less weight (FUNCTIONAL_FLOW.md §3)
     MINOR_LOAD: float = 0.75
     MINOR_SETS: int = 3
@@ -194,7 +189,7 @@ class SplitStrategy(PlanningStrategy):
         the maximum leaves room for the one extra set that week 3 may add.
         """
         sessions = len(self._sessions(profile))
-        return sessions * self.MIN_SETS, sessions * self.EXERCISES_PER_SESSION * self.set_ceiling
+        return sessions * MIN_SETS, sessions * self.EXERCISES_PER_SESSION * self.set_ceiling
 
     @property
     def set_ceiling(self) -> int:
@@ -280,7 +275,7 @@ class SplitStrategy(PlanningStrategy):
     def _deload(self, exercise: PlannedExercise, profile: UserProfile):
         """Week 4: one set less and 10 % less load, so the body recovers before the next cycle."""
         del profile
-        sets = min(exercise.sets, max(self.MIN_SETS, exercise.sets - self.DELOAD_SETS))
+        sets = min(exercise.sets, max(MIN_SETS, exercise.sets - self.DELOAD_SETS))
         if exercise.load_type in ("kg", "time"):
             load = _round_to(exercise.load * self.DELOAD_LOAD, 0.5)
         else:
@@ -291,8 +286,6 @@ class SplitStrategy(PlanningStrategy):
 class StrengthStrategy(SplitStrategy):
     """Strength: few reps, long rest, the load goes up from week to week."""
 
-    GOAL = "strength"
-    EXERCISES_PER_SESSION = 4
     SPLITS = {
         1: ((3, "full body"),),
         2: ((1, "full body A"), (4, "full body B")),
@@ -328,7 +321,6 @@ class StrengthStrategy(SplitStrategy):
 class EnduranceStrategy(SplitStrategy):
     """Endurance: the sessions get longer week by week, with short rests between sets."""
 
-    GOAL = "endurance"
     EXERCISES_PER_SESSION = 3
     SPLITS = {
         1: ((3, "endurance"),),
@@ -380,8 +372,6 @@ class EnduranceStrategy(SplitStrategy):
 class FatLossStrategy(SplitStrategy):
     """Fat loss: high reps, short rests, and the rests keep getting shorter."""
 
-    GOAL = "fat_loss"
-    EXERCISES_PER_SESSION = 4
     SPLITS = {
         1: ((3, "full body circuit"),),
         2: ((1, "circuit A"), (4, "circuit B")),

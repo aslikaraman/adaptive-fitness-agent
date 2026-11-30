@@ -27,7 +27,7 @@ without a model.
 | Memento | Creational | `PlanMemento` in `domain/plan.py` |
 | Composite | Collections | `domain/plan.py` |
 
-Three further techniques are not (yet) part of the lecture and are listed after the patterns:
+Three further techniques are not part of the lecture and are listed after the patterns:
 Template Method (a pattern from the GoF catalogue), Retry with Fallback and the tool-calling agent.
 
 ### Layers (Architecture)
@@ -149,12 +149,14 @@ Template Method (a pattern from the GoF catalogue), Retry with Fallback and the 
 ### Composite (Collections)
 
 - **Context:** a plan is a hierarchy: plan → week → session → exercise.
-- **Problem:** volume, duration and intensity scaling are needed at every level.
+- **Problem:** the training volume (sets) is needed per week, for the Builder's weekly set limits
+  and for the adaptation guardrails, without each caller walking the tree itself.
 - **Forces:** all levels should be treated uniformly; one call should reach all parts.
-- **Solution:** `TrainingPlan`, `Week`, `Session` (composites) and `PlannedExercise` (leaf), all with
-  `total_volume()`, `duration()` and `scale_intensity(factor)`.
-- **Consequences:** + the same call works on a whole plan or one session (e.g. the deload week).
-  − a call on the plan is hidden work on every exercise.
+- **Solution:** `Week` and `Session` (composites) and `PlannedExercise` (leaf) share `total_sets()`:
+  the leaf returns its sets, a composite adds up its children. `TrainingPlan` holds the weeks.
+- **Consequences:** + one call on a week reaches every exercise, so the volume rule is written once
+  (it replaced a second, copied sum in the adaptation guardrails). − a call is hidden work on every
+  exercise below it.
 
 ## Further techniques (not covered by the lecture)
 
@@ -191,7 +193,7 @@ Template Method (a pattern from the GoF catalogue), Retry with Fallback and the 
 
 The naive baseline (git tag `v0-baseline`, one file) shows the code smells of the Refactoring lecture.
 Each step removed some of them by introducing a pattern, while the behaviour stayed the same
-(Rahul's scenario tests check the same rules end to end).
+(the scenario tests check the same rules end to end).
 
 | Code smell | In the baseline | Change | Commit |
 |---|---|---|---|

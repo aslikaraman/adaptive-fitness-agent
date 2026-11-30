@@ -138,7 +138,7 @@ class FakeStrategy(PlanningStrategy):
     def add_fallback_week(self, builder, profile: UserProfile, pool: list[Exercise]) -> None:
         """Week 1 with the first pool exercise in both sessions."""
         builder.start_week(1)
-        for day in self.session_days(profile):
+        for day, _ in self.sessions(profile):
             builder.add_session(day, "fallback")
             numbers = self.prescribe(pool[0], profile)
             builder.add_exercise(pool[0].id, numbers.sets, numbers.reps, numbers.load,

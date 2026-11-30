@@ -140,7 +140,6 @@ class Feedback(BaseModel):
     all_sets_done: bool
     completed_sets: int | None = Field(default=None, ge=0)
     missed_sessions: int = Field(default=0, ge=0)
-    note: str | None = None
 
     @model_validator(mode="after")
     def _check_pain_region(self):
@@ -153,7 +152,8 @@ class Feedback(BaseModel):
 
 
 class DraftSession(BaseModel):
-    """One session in the LLM's week-1 draft: a focus and the chosen exercises, in order."""
+    """One session in the LLM's week-1 draft: the chosen exercises, in order (the focus is
+    optional; the Strategy names the focus of each day)."""
 
     focus: str = ""  # optional: the Strategy names the focus of each day
     exercise_ids: list[str]
