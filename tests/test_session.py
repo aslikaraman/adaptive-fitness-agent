@@ -307,7 +307,7 @@ def test_plan_text_shows_each_load_type():
                         rest_s=90),
         PlannedExercise(exercise_id="plank", load_type="time", sets=2, reps=1, load=30, rest_s=30)]
     text = describe_plan(plan)
-    assert "goblet_squat: 3 x 8, 12.5 kg" in text and "plank: 2 x 1, 30 s" in text
+    assert "goblet_squat: 3 x 8, 12.5 kg" in text and "plank: 2 x 30 s, rest 30 s" in text
     assert "push_up: 3 x 10, bodyweight" in text
 
 

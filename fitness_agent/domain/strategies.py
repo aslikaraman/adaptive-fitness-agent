@@ -51,8 +51,12 @@ class PlanningStrategy(ABC):
     """The rules of one training goal."""
 
     @abstractmethod
+    def sessions(self, profile: UserProfile) -> list[tuple[int, str]]:
+        """The (day of the week 1-7, focus) of every session, with at least one rest day."""
+
     def session_days(self, profile: UserProfile) -> list[int]:
-        """The days of the week (1-7) that get a session, with at least one rest day."""
+        """The days of the week that get a session."""
+        return [day for day, _ in self.sessions(profile)]
 
     @abstractmethod
     def constraints(self, profile: UserProfile) -> str:
@@ -120,9 +124,9 @@ class SplitStrategy(PlanningStrategy):
             days = min(days, MINOR_MAX_SESSIONS)
         return self.SPLITS[days]
 
-    def session_days(self, profile: UserProfile) -> list[int]:
-        """The days of the week that get a session (FUNCTIONAL_FLOW.md §4.2)."""
-        return [day for day, _ in self._sessions(profile)]
+    def sessions(self, profile: UserProfile) -> list[tuple[int, str]]:
+        """The (day, focus) of every session (FUNCTIONAL_FLOW.md §4.2)."""
+        return list(self._sessions(profile))
 
     def constraints(self, profile: UserProfile) -> str:
         """The skeleton as prompt text, including the limits the Builder will check."""

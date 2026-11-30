@@ -227,6 +227,7 @@ the placeholders (date, minutes) and the ticks must be set by the person the car
 |---|---|---|---|---|
 | 2026-11-16 | Aslı | Claude Code (Opus 5.5) | Project plan, architecture, pattern justification, baseline, models, catalog draft, adapter, State machine, onboarding/plan services, storage — each with tests | ◻ card to write |
 | 2026-11-21 | Aslı | Claude Code (Opus 5.5) | Integration of steps 12–15, Gradio web UI, integration tests against qwen3, document alignment, PATTERNS.md format | ◻ card to write |
+| 2026-11-30 | Aslı | Claude Code (Opus 5.5) | Reproduced and fixed Rahul's run findings B1–B8 (injury notes reach the safety filter, a knee-friendly squat, focus from the Strategy, small UI and text fixes), each with a test | ◻ card to write |
 | 2026-11-15 | Rahul | Arena.ai Agent Mode | Functional flow (Task 1) | ☒ card above |
 | 2026-11-15 | Rahul | Arena.ai Agent Mode | Plan generation: Strategy, StrategyFactory, Builder (own task) | ☒ card above |
 | 2026-11-15 | Rahul | Arena.ai Agent Mode | Coach agent with four tools (Task 13) | ☒ card above |

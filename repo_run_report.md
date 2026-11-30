@@ -3,6 +3,12 @@
 **Repo:** `github.com/aslikaraman/adaptive-fitness-agent` @ `c9813ac` ("Align the patterns with the lecture and document how to use the app")
 **When:** 2026-11-23 · **Where:** clean sandbox, Python 3.13.18, Linux, 2 cores / 1 GB RAM
 
+> **Status 2026-11-30:** all findings B1–B8 are fixed, each with a test that reproduces it:
+> B3 a note naming a region becomes an injury · B1/B2 knee-friendly `high_box_squat` in the
+> catalog, so knee pain swaps the squat · B4 a second message while one is answered is ignored ·
+> B5 `allowed_paths` · B6 "3 x 45 s" · B7 the focus comes from the Strategy · B8 the coach says
+> when an exercise has no later session to raise.
+
 ---
 
 ## 1. Build — clean, nothing to fix

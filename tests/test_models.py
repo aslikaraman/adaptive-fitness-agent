@@ -68,3 +68,25 @@ def test_exercise_rejects_invalid_rep_range():
     with pytest.raises(ValidationError):
         Exercise(id="x", name="X", movement_pattern="core", required_equipment=["bodyweight"],
                  is_compound=False, default_rep_range=(12, 8), load_type="bw", level="beginner")
+
+
+@pytest.mark.parametrize("note, regions", [
+    ("my knee hurts when I squat", ["knee"]),
+    ("Sore KNEES and lower back", ["knee", "lower_back"]),
+    ("left shoulder, sometimes the hips", ["shoulder", "hip"]),
+])
+def test_a_note_that_names_a_region_becomes_an_injury(note, regions):
+    """Only regions reach the safety filter, so a region in a note must not stay a note."""
+    profile = UserProfile(age=30, fitness_level="beginner", goal="strength", days_per_week=3,
+                          injury_notes=[note])
+    assert [i.region for i in profile.injuries] == regions
+    assert all(i.note == note for i in profile.injuries) and not profile.injury_notes
+
+
+def test_a_note_without_a_known_region_stays_a_note_and_regions_are_not_doubled():
+    """"elbow" is no known region; a region already listed is not added twice."""
+    profile = UserProfile(age=30, fitness_level="beginner", goal="strength", days_per_week=3,
+                          injuries=[{"region": "knee"}],
+                          injury_notes=["tennis elbow", "knee clicks"])
+    assert [i.region for i in profile.injuries] == ["knee"]
+    assert profile.injury_notes == ["tennis elbow"]

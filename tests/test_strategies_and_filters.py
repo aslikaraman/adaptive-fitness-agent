@@ -156,3 +156,12 @@ def test_load_filter_respects_the_no_increase_flag_of_earlier_filters():
     ctx.no_increase = True
     ctx = LoadFilter().process(ctx)
     assert not any(isinstance(c, AdjustVolumeCommand) and c.increase for c in ctx.commands)
+
+
+def test_a_knee_injury_from_a_note_keeps_every_knee_stressing_squat_out():
+    """Rahul's B3: the injury written as a note filters the pool like a region does."""
+    from_note = UserProfile(age=30, fitness_level="intermediate", goal="strength",
+                            days_per_week=3, equipment=["dumbbells", "barbell"],
+                            injury_notes=["my knee hurts when I squat"])
+    squats = [e.id for e in allowed_pool(CATALOG, from_note) if e.movement_pattern == "squat"]
+    assert squats == ["high_box_squat"]

@@ -898,5 +898,21 @@
     ],
     "load_type": "time",
     "level": "intermediate"
+  },
+  {
+    "id": "high_box_squat",
+    "name": "Box squat to a high box",
+    "movement_pattern": "squat",
+    "required_equipment": [
+      "bodyweight"
+    ],
+    "contraindicated_regions": [],
+    "is_compound": true,
+    "default_rep_range": [
+      8,
+      15
+    ],
+    "load_type": "bw",
+    "level": "beginner"
   }
 ]

@@ -3,6 +3,7 @@
 Field names and validation rules follow FUNCTIONAL_FLOW.md §2, §3 and §5.
 """
 
+import re
 from typing import Literal, get_args
 
 from pydantic import BaseModel, Field, model_validator
@@ -20,6 +21,27 @@ KNOWN_EQUIPMENT: tuple[str, ...] = get_args(EquipmentItem)
 KNOWN_REGIONS: tuple[str, ...] = get_args(BodyRegion)
 LEVELS: tuple[str, ...] = get_args(FitnessLevel)
 GOALS: tuple[str, ...] = get_args(Goal)
+
+
+_REGION_WORDS = re.compile(
+    r"\b(knees?|shoulders?|lower[ _-]?back|wrists?|ankles?|neck|hips?)\b", re.IGNORECASE)
+
+
+def regions_in(text: str) -> list[str]:
+    """The known body regions named in free text, e.g. "my knees and lower back" -> knee,
+    lower_back (in the order they appear, without repeats)."""
+    found: list[str] = []
+    for word in _REGION_WORDS.findall(text):
+        word = word.lower()
+        region = "lower_back" if word.startswith("lower") else word.rstrip("s")
+        if region not in found:
+            found.append(region)
+    return found
+
+
+def _region_of(injury) -> str | None:
+    """The region of an Injury or of its dict form."""
+    return injury.region if isinstance(injury, Injury) else injury.get("region")
 
 
 class Injury(BaseModel):
@@ -43,7 +65,8 @@ class UserProfile(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def _clean_equipment_and_injuries(cls, data):
-        """Drop unknown equipment, always add bodyweight, move unknown regions to injury_notes."""
+        """Drop unknown equipment, always add bodyweight, move unknown regions to injury_notes
+        and notes that name a known region to injuries."""
         if not isinstance(data, dict):
             return data
         data = dict(data)
@@ -65,8 +88,18 @@ class UserProfile(BaseModel):
                 text = " ".join(str(part) for part in (region, injury.get("note")) if part)
                 if text:
                     notes.append(text)
+        # a note that names a known region ("my knee hurts when I squat") is an injury of that
+        # region: only regions reach the safety filter, notes alone would let the exercise in
+        kept_notes = []
+        for note in notes:
+            regions = regions_in(note)
+            if not regions:
+                kept_notes.append(note)
+            for region in regions:
+                if all(_region_of(injury) != region for injury in injuries):
+                    injuries.append({"region": region, "note": note})
         data["injuries"] = injuries
-        data["injury_notes"] = notes
+        data["injury_notes"] = kept_notes
         return data
 
     @property
@@ -122,7 +155,7 @@ class Feedback(BaseModel):
 class DraftSession(BaseModel):
     """One session in the LLM's week-1 draft: a focus and the chosen exercises, in order."""
 
-    focus: str
+    focus: str = ""  # optional: the Strategy names the focus of each day
     exercise_ids: list[str]
 
 

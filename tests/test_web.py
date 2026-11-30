@@ -11,7 +11,7 @@ from fitness_agent.interface.plan_view import (HOW_IT_WORKS, NEW_PROFILE, curren
 from fitness_agent.interface.web import (GOODBYE, MORE, QUICK_REPLIES, SEND, SENDING, START_ERROR,
                                          THINKING, Tab, answered, as_markdown, as_messages,
                                          PICK_A_BUTTON, PLAN_NOTE, build_demo, chat_once,
-                                         for_buttons, opened, posted)
+                                         ASSETS, for_buttons, main, opened, posted)
 from tests.fakes import InMemoryStorage
 from tests.test_scenarios import STRENGTH, plan_for
 from tests.test_session import PROFILE, make_plan, make_session
@@ -252,3 +252,22 @@ def test_the_cli_text_is_unchanged_outside_the_menu():
     """Questions are shown as they are; only menu replies are shortened."""
     assert for_buttons("How old are you?", None) == "How old are you?"
     assert chat_once(EchoSession(), "hi", [])[-1]["content"] == "echo hi"
+
+
+def test_a_second_message_while_the_first_is_answered_is_ignored():
+    """Rahul's B4: a double click on a quick button sends the choice only once."""
+    session = EchoSession()
+    tab = Tab(lambda: session)
+    history = tab.post("1", [])
+    assert tab.post("1", history) == history           # the second click changes nothing
+    history = tab.answer(history)
+    assert tab.answer(history) == history and history[-1]["content"] == "echo 1"
+    assert tab.post("2", history)[-2]["content"] == "2"  # after the answer it works again
+
+
+def test_main_lets_gradio_serve_the_icons_from_any_working_directory(monkeypatch):
+    """Rahul's B5: the assets folder is an allowed path."""
+    seen = {}
+    monkeypatch.setattr(gr.Blocks, "launch", lambda self, **kwargs: seen.update(kwargs))
+    main(EchoSession, prevent_thread_lock=True)
+    assert seen["allowed_paths"] == [str(ASSETS)] and seen["prevent_thread_lock"] is True

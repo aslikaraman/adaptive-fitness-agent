@@ -118,9 +118,9 @@ class ListCatalogLoader(CatalogLoader):
 class FakeStrategy(PlanningStrategy):
     """Two sessions per week, fixed numbers, a simple fallback and no progression."""
 
-    def session_days(self, profile: UserProfile) -> list[int]:
+    def sessions(self, profile: UserProfile) -> list[tuple[int, str]]:
         """Days 1 and 4."""
-        return [1, 4]
+        return [(1, "fallback"), (4, "fallback")]
 
     def constraints(self, profile: UserProfile) -> str:
         """A fixed skeleton text."""

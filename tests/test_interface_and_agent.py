@@ -104,5 +104,5 @@ def test_the_explanation_gets_the_full_facts_but_not_the_warning():
                         all_sets_done=True)
     messages = AdaptationService(storage, JsonCatalogLoader(), llm=llm).adapt(feedback)
     assert messages[-1] == "Explained."
-    assert any("removed from the remaining sessions" in fact for fact in llm.facts)
+    assert any("is replaced by Box squat to a high box" in fact for fact in llm.facts)
     assert not any("does not diagnose" in fact for fact in llm.facts)

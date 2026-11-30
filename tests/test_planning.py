@@ -113,3 +113,11 @@ def test_onboarding_saves_the_profile():
     storage = InMemoryStorage()
     OnboardingService(FakeLLMClient(), storage).save(PROFILE)
     assert storage.profile == PROFILE
+
+
+def test_the_session_focus_comes_from_the_strategy_not_from_the_model():
+    """The model's focus ("auto", "legs") is ignored; the Strategy names each day."""
+    draft = PlanDraft(sessions=[DraftSession(focus="auto", exercise_ids=["goblet_squat"]),
+                                DraftSession(exercise_ids=["push_up"])])
+    plan = make_service(FakeLLMClient(plan_draft=draft)).generate(PROFILE)
+    assert [s.focus for s in plan.weeks[0].sessions] == ["fallback", "fallback"]

@@ -225,6 +225,14 @@ def may_increase(context: AdaptationContext, planned: PlannedExercise, adds_set:
     return True
 
 
+def comes_again(context: AdaptationContext, exercise_id: str) -> bool:
+    """The exercise is in a planned session after the logged one, so a change can still show."""
+    return any(planned.exercise_id == exercise_id
+               for week in context.plan.weeks for session in week.sessions
+               if session.status == "planned" and session is not context.session
+               for planned in session.exercises)
+
+
 def may_decrease(context: AdaptationContext, loses_set: bool) -> bool:
     """A decrease never goes below the strategy's weekly minimum (§6.4)."""
     if not loses_set or context.strategy is None or context.week is None:
@@ -388,8 +396,13 @@ class LoadFilter(AdaptationFilter):
         return context
 
     def _raise_load(self, context: AdaptationContext) -> None:
-        """Too easy: one load step up for every exercise of the session."""
+        """Too easy: one load step up for every exercise of the session that comes again later
+        in the plan (an exercise without a later session has nothing left to raise)."""
+        last_time = []
         for planned in context.exercises:
+            if not comes_again(context, planned.exercise_id):
+                last_time.append(context.by_id(planned.exercise_id).name)
+                continue
             sets_delta, reps_delta, factor = step_up(context, planned)
             if (sets_delta, reps_delta, factor) == (0, 0, 1.0):
                 continue
@@ -402,6 +415,10 @@ class LoadFilter(AdaptationFilter):
                 "too easy: one load step up", planned.exercise_id, sets_delta, reps_delta,
                 factor, increase=True,
                 week=0 if context.week is None else context.week.number))
+        if last_time:
+            verb = "has" if len(last_time) == 1 else "have"
+            context.say(f"{', '.join(last_time)} {verb} no later session in this plan, so "
+                        "nothing is raised; a new plan starts from your current level.")
 
     def _lower_or_step(self, context: AdaptationContext, planned: PlannedExercise,
                        reason: str) -> None:

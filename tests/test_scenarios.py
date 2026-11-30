@@ -21,7 +21,7 @@ from fitness_agent.domain.models import Feedback, UserProfile
 from fitness_agent.domain.plan import TrainingPlan
 from fitness_agent.domain.strategies import StrategyFactory
 from fitness_agent.infrastructure.json_catalog_loader import JsonCatalogLoader
-from tests.fakes import FakeLLMClient, InMemoryStorage
+from tests.fakes import FakeLLMClient, InMemoryStorage, ListCatalogLoader
 
 # the strength profile: 3 sessions per week (push / pull / legs), the legs day squats
 STRENGTH = UserProfile(age=30, fitness_level="intermediate", goal="strength", days_per_week=3,
@@ -202,20 +202,33 @@ def test_knee_pain_swaps_the_offending_exercise():
     assert any("70 %" in message for message in messages)
 
 
-def test_knee_pain_on_a_squat_removes_it_because_no_squat_is_knee_safe():
-    """Knee pain on a squat: every squat stresses the knee, so rule 1 removes the exercise.
-
-    §6.3 rule 1 says "no safe alternative -> remove it". The catalog tags **every** squat
-    variation with ``knee``, so this is the documented fallback, not a missing swap.
-    """
+def test_knee_pain_on_a_squat_swaps_it_for_the_knee_friendly_box_squat():
+    """Knee pain on a squat: the high-box squat is the one squat not tagged ``knee``, so
+    rule 1 swaps it in (§12: "knee pain -> squats are swapped and a warning is shown")."""
     plan = plan_for(STRENGTH)
     service, storage = adaptation(STRENGTH, plan)
     messages = cycle(service, storage, feedback("w1d5", rpe=6, pain=True, pain_region="knee"))
     text = "\n".join(messages)
     for week in (2, 3, 4):
         assert "back_squat" not in exercises_of(plan, week, 5)
-    assert "no exercise in your pool" in text
+        assert "high_box_squat" in exercises_of(plan, week, 5)
+    assert "is replaced by Box squat to a high box" in text
     assert WARNING in text
+    assert plan.held_patterns == {"squat": 2}
+
+
+def test_pain_without_a_safe_alternative_removes_the_exercise():
+    """§6.3 rule 1: no exercise of the same pattern is safe for the region -> remove it.
+    (Shown on the catalog without the high-box squat, where every squat stresses the knee.)"""
+    catalog = [e for e in JsonCatalogLoader().load() if e.id != "high_box_squat"]
+    plan = plan_for(STRENGTH)
+    storage = InMemoryStorage(STRENGTH, plan)
+    service = AdaptationService(storage, ListCatalogLoader(catalog))
+    messages = cycle(service, storage, feedback("w1d5", rpe=6, pain=True, pain_region="knee"))
+    text = "\n".join(messages)
+    for week in (2, 3, 4):
+        assert "back_squat" not in exercises_of(plan, week, 5)
+    assert "no exercise in your pool" in text and WARNING in text
     assert plan.held_patterns == {"squat": 2}
 
 
@@ -388,3 +401,20 @@ def test_without_a_plan_the_service_says_so():
     """No plan saved yet: a message instead of an exception."""
     service = AdaptationService(InMemoryStorage(), JsonCatalogLoader())
     assert service.adapt(feedback()) == [NO_PLAN]
+
+
+def test_too_easy_on_the_last_session_of_an_exercise_says_why_nothing_is_raised():
+    """Rahul's B8: in week 4 an exercise may have no later session; the coach says so
+    instead of reporting a step up that changes nothing."""
+    plan = plan_for(STRENGTH)
+    for week in plan.weeks[:3]:
+        for session in week.sessions:
+            session.status = "done"
+    service, storage = adaptation(STRENGTH, plan)
+    messages = cycle(service, storage, feedback("w4d1", rpe=3))
+    text = "\n".join(messages)
+    assert "no later session in this plan" in text
+    last = [e for e in exercises_of(plan, 4, 1)
+            if all(e not in exercises_of(plan, 4, day) for day in (3, 5))]
+    names = {e.id: e.name for e in JsonCatalogLoader().load()}
+    assert last and all(names[exercise_id] in text for exercise_id in last)

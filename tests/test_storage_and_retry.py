@@ -31,7 +31,7 @@ def test_json_storage_round_trip(tmp_path):
 def test_json_catalog_loader_reads_the_catalog():
     """The default path is resources/exercise_catalog.json."""
     catalog = JsonCatalogLoader().load()
-    assert len(catalog) == 50 and catalog[0].id == "bw_squat"
+    assert len(catalog) == 51 and catalog[0].id == "bw_squat"
 
 
 def test_retry_passes_the_previous_error_and_succeeds():

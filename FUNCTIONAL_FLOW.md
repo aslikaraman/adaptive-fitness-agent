@@ -85,7 +85,8 @@ Feedback
   all_sets_done (bool), completed_sets?, missed_sessions (0..n), note?
 
 PlanDraft (structured output of LLMClient.generate_plan(): week 1 only)
-  sessions[] ({focus, exercise_ids[]}) — the LLM only chooses the exercises
+  sessions[] ({focus?, exercise_ids[]}) — the LLM only chooses the exercises; the focus of each
+  day comes from the Strategy's split
 
 AdaptationContext (the data passed along the pipe)
   feedback, previous_feedback?, plan, profile, strategy (limits),
@@ -140,7 +141,9 @@ in `execute()` before changing anything and restores it in `undo()`. Because `he
    (+2.5 %, §6.3).
 
    **Unknown injury region:** the text is kept in `injury_notes`. It cannot be filtered automatically, so
-   the plan summary repeats it and adds the "see a professional" hint (§6.5).
+   the plan summary repeats it and adds the "see a professional" hint (§6.5). A note that names a known
+   region ("my knee hurts when I squat") becomes an injury of that region, so the safety filter
+   always sees it, whichever field the LLM wrote it into.
 
    Extraction follows the retry rule (§0): after 3 failed attempts `OnboardingState` asks each field as a
    fixed-choice question.
@@ -179,7 +182,7 @@ is safe, omits the pattern and says so in the summary.
 
 4. **LLM draft.** `LLMClient.generate_plan()` (OllamaAdapter → `qwen3`, `with_structured_output`,
    temperature 0) gets the profile, the skeleton written as prompt constraints (text) and the allowed pool. The model returns a Pydantic
-   `PlanDraft` for **week 1**: per session a focus and the chosen exercise ids. The Strategy sets the days,
+   `PlanDraft` for **week 1**: per session the chosen exercise ids. The Strategy sets the days and their focus,
    sets, reps, load and rest from the skeleton, so the LLM never decides training numbers. The plan covers **4 weeks**:
    the Strategy copies week 1 to weeks 2–4 and applies its progression rule (e.g. strength: +1 rep in
    week 2, +1 rep or more load in week 3, a deload in week 4).
@@ -312,7 +315,7 @@ set** instead (within the rep range; at the top of the range: no change).
 | **2** | TOO_HARD_SEVERE | **Deload:** every exercise of the session −1 set (minimum 2 sets); exercises already at 2 sets get −1 load step instead. Rest intervals stay the same. |
 | **3** | TOO_HARD | The exercise with the **highest volume** (sets × reps; tie → the first in the session) gets −1 set; if it already has 2 sets, −1 load step instead. The rest of the plan stays the same. |
 | **4** | ON_TARGET | **No change.** The built-in weekly progression continues. |
-| **5** | TOO_EASY | Every exercise of the session +1 load step, unless an increase is forbidden (§6.4). |
+| **5** | TOO_EASY | Every exercise of the session +1 load step, unless an increase is forbidden (§6.4). An exercise with no later session in the plan has nothing to raise; the coach says so. |
 | **6** | INCOMPLETE_LOW | **No change.** The CLI shows the hint: "Plan unchanged. If time is the problem, choose 'Redo onboarding' with fewer days per week." |
 | **–** | `missed_sessions = n > 0` (`ScheduleFilter`) | The missed sessions are the latest *n* planned sessions of the current week before the logged session. Each is moved (`RescheduleCommand`) to the next free day of the same week after the logged session, if the week still keeps at least one rest day. If no such day exists, the session gets status `dropped` and `no_increase = true` for this cycle. |
 

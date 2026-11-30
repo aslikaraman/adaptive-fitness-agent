@@ -16,13 +16,12 @@ def describe_session(week: int, session: Session) -> str:
 
 
 def describe_exercise(exercise: PlannedExercise) -> str:
-    """One line for one exercise, e.g. "goblet_squat: 3 x 10, 20.0 kg, rest 60 s"."""
-    if exercise.load_type == "kg":
-        load = f"{exercise.load} kg"
-    elif exercise.load_type == "time":
-        load = f"{round(exercise.load)} s"
-    else:
-        load = "bodyweight"
+    """One line for one exercise, e.g. "goblet_squat: 3 x 10, 20.0 kg, rest 60 s"; a timed
+    exercise has no reps, e.g. "plank: 2 x 30 s, rest 60 s"."""
+    if exercise.load_type == "time":
+        return (f"{exercise.exercise_id}: {exercise.sets} x {round(exercise.load)} s, "
+                f"rest {exercise.rest_s} s")
+    load = f"{exercise.load} kg" if exercise.load_type == "kg" else "bodyweight"
     return (f"{exercise.exercise_id}: {exercise.sets} x {exercise.reps}, {load}, "
             f"rest {exercise.rest_s} s")
 

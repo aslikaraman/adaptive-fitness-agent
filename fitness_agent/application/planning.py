@@ -55,14 +55,14 @@ class PlanService:
     def _build_from_draft(self, draft: PlanDraft, strategy: PlanningStrategy,
                           profile: UserProfile, pool: list[Exercise]) -> TrainingPlan:
         """Direct the Builder with the LLM's choice and the Strategy's numbers."""
-        days = strategy.session_days(profile)
+        days = strategy.sessions(profile)
         if len(draft.sessions) != len(days):
             raise PlanValidationError(f"expected {len(days)} sessions, got {len(draft.sessions)}")
         by_id = {exercise.id: exercise for exercise in self._catalog}
         builder = self._new_builder(strategy, profile, pool)
         builder.start_week(1)
-        for day, session in zip(days, draft.sessions):
-            builder.add_session(day, session.focus)
+        for (day, focus), session in zip(days, draft.sessions):
+            builder.add_session(day, focus)  # the Strategy's focus, not the model's guess
             for exercise_id in session.exercise_ids:
                 if exercise_id not in by_id:
                     raise PlanValidationError(f"unknown exercise id {exercise_id}")

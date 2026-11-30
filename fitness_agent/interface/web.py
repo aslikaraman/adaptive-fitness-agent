@@ -191,8 +191,11 @@ class Tab:
 
     def post(self, message: str, history: list | None) -> list[Message]:
         """Step 1: show the user's message and the "thinking" bubble at once; remember the
-        message for the reply."""
+        message for the reply. While a message is still being answered, another one (e.g. a
+        second click on a quick button) is ignored, so a choice is never sent twice."""
         history = as_messages(history)
+        if self.pending:
+            return history
         self.pending = (message or "").strip()
         if self.pending:
             history.append({"role": "user", "content": self.pending})
@@ -332,7 +335,9 @@ def main(session_factory: SessionFactory | None = None, **launch: object) -> Non
         from fitness_agent.interface.main import build_session  # pylint: disable=import-outside-toplevel
 
         session_factory = build_session
-    build_demo(session_factory).launch(theme=THEME, css=CSS, footer_links=[], **launch)
+    # allowed_paths: Gradio serves the icons next to this file whatever the working directory
+    build_demo(session_factory).launch(theme=THEME, css=CSS, footer_links=[],
+                                       allowed_paths=[str(ASSETS)], **launch)
 
 
 if __name__ == "__main__":  # pragma: no cover
