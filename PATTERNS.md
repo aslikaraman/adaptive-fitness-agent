@@ -26,11 +26,11 @@ much) is made by deterministic code, so it can be tested without a model.
 | Strategy | Behavior | `domain/strategies.py` |
 | Template Method | Behavior | `PlanCommand` in `domain/commands.py`, `AskingState`, `SplitStrategy` |
 | Command | Behavior | `domain/commands.py` |
-| Adapter | Wrapping | `infrastructure/ollama_adapter.py` |
+| Adapter | Refactoring target | `infrastructure/ollama_adapter.py` |
 | Factory Method | Creational | `StrategyFactory` in `domain/strategies.py` |
 | Builder | Creational | `domain/builder.py` |
 | Memento | Creational | `PlanMemento` in `domain/plan.py` |
-| Composite | Collections | `domain/plan.py` |
+| Composite | Behavior | `domain/plan.py` |
 
 Two further techniques, Retry with Fallback and the tool-calling agent, are described after the
 patterns.
@@ -312,7 +312,7 @@ classDiagram
     TrainingPlan ..> PlanMemento : Originator
 ```
 
-### Adapter (Wrapping)
+### Adapter (Refactoring target)
 
 - **Context:** the application needs a language model, provided by LangChain and Ollama.
 - **Problem:** external API details (LangChain's and Ollama's calls, output types and exceptions)
@@ -420,7 +420,7 @@ classDiagram
     TrainingPlanBuilder ..> TrainingPlan : builds and validates
 ```
 
-### Composite (Collections)
+### Composite (Behavior)
 
 - **Context:** a plan is a hierarchy: plan → week → session → exercise.
 - **Problem:** the training volume (sets) is needed per week, for the Builder's weekly set limits
