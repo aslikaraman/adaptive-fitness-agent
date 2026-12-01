@@ -53,8 +53,7 @@ The development tools are only run on our code; they are not part of the applica
 
 | Tool | Used for |
 |---|---|
-| Visual Paradigm Community Edition (free for non-commercial use) | UML class and sequence diagrams |
-| [Mermaid](https://mermaid.js.org) (MIT, rendered by GitHub) | Sketch diagrams in the Markdown documents |
+| [Mermaid](https://mermaid.js.org) (MIT, rendered by GitHub) | All diagrams, including the UML class and sequence diagrams (UML.md, PATTERNS.md) |
 | Claude Code (Anthropic), Arena.ai Agent Mode | AI assistance, see [AI_USAGE.md](AI_USAGE.md) |
 
 ## Images and visualizations in the slides

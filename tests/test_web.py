@@ -5,11 +5,12 @@ import re
 import gradio as gr
 
 from fitness_agent.application.states import MENU, PlanReviewState
+from fitness_agent.application.text import readable
 from fitness_agent.domain.plan import PlannedExercise
 from fitness_agent.interface.plan_view import (HOW_IT_WORKS, NEW_PROFILE, current_week, dose,
-                                               exercise_name, render_header, render_week)
+                                               render_header, render_week)
 from fitness_agent.interface.web import (GOODBYE, MORE, QUICK_REPLIES, SEND, SENDING, START_ERROR,
-                                         THINKING, Tab, answered, as_markdown, as_messages,
+                                         THINKING, Tab, answered, as_markdown,
                                          PICK_A_BUTTON, PLAN_NOTE, build_demo,
                                          ASSETS, for_buttons, main, opened, posted)
 from tests.fakes import InMemoryStorage
@@ -78,12 +79,6 @@ def test_empty_reply_and_finished_session():
     session = EchoSession()
     assert chat_once(session, "!", [])[-1]["content"] == MORE
     assert chat_once(session, "q", [])[-1]["content"] == GOODBYE
-
-
-def test_old_pair_history_is_converted():
-    """Gradio's old (user, assistant) pairs become messages."""
-    assert as_messages([("a", "b")]) == [{"role": "user", "content": "a"},
-                                         {"role": "assistant", "content": "b"}]
 
 
 def test_indentation_survives_markdown():
@@ -194,7 +189,7 @@ def test_the_panel_shows_progress_and_each_week_its_days():
     week = render_week(plan, 1)
     assert "1 of 3 sessions done · this is your current week" in week and "fa-done" in week
     first = plan.weeks[0].sessions[0].exercises[0].exercise_id
-    assert exercise_name(first) in week
+    assert readable(first) in week
     assert "current week" not in render_week(plan, 2) and render_week(plan, 5) == ""
 
 
@@ -227,7 +222,7 @@ def test_dose_for_each_load_type():
     assert dose(exercise("kg", 12.5)) == "3 × 8 · 12.5 kg"
     assert dose(exercise("time", 30)) == "3 × 30 s"
     assert dose(exercise("bw", 0)) == "3 × 8 · bodyweight"
-    assert exercise_name("goblet_squat") == "Goblet squat"
+    assert readable("goblet_squat") == "Goblet squat"
 
 
 def test_new_plan_clears_the_chat_and_hides_the_old_plan_until_the_new_one_is_ready():

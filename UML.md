@@ -1,0 +1,135 @@
+# UML Diagrams
+
+Drawn from the code (checked against `pyreverse -o puml -p fitness_agent fitness_agent`). Each
+pattern also has its own small class diagram in [PATTERNS.md](PATTERNS.md); the sequence of a
+workout feedback is in [FUNCTIONAL_FLOW.md](FUNCTIONAL_FLOW.md) §8.
+
+## Class diagram: the main classes
+
+Interfaces are abstract base classes (`<<abstract>>`). The layer of each class is given in its
+name's group; dependencies only point to the same or a lower layer.
+
+```mermaid
+classDiagram
+    direction TB
+    namespace interface {
+        class Cli
+        class Tab
+        class main_py["main.py: build_session()"]
+    }
+    namespace application {
+        class CoachSession {
+            +start() str
+            +handle(text) str
+        }
+        class CoachState {
+            <<abstract>>
+        }
+        class OnboardingService
+        class PlanService
+        class AdaptationService
+        class LLMClient {
+            <<abstract>>
+        }
+        class CoachAgent {
+            <<abstract>>
+        }
+        class Storage {
+            <<abstract>>
+        }
+        class CatalogLoader {
+            <<abstract>>
+        }
+    }
+    namespace infrastructure {
+        class OllamaAdapter
+        class LangChainCoachAgent
+        class JsonStorage
+        class JsonCatalogLoader
+    }
+    namespace domain {
+        class TrainingPlan
+        class PlanningStrategy {
+            <<abstract>>
+        }
+        class StrategyFactory
+        class TrainingPlanBuilder
+        class AdaptationPipeline
+        class PlanCommand {
+            <<abstract>>
+        }
+    }
+    Cli --> CoachSession
+    Tab --> CoachSession
+    main_py ..> CoachSession : builds
+    CoachSession o-- CoachState : current state
+    CoachSession o-- OnboardingService
+    CoachSession o-- PlanService
+    CoachSession o-- AdaptationService
+    CoachSession o-- CoachAgent
+    CoachSession o-- Storage
+    OnboardingService --> LLMClient
+    PlanService --> LLMClient
+    PlanService --> StrategyFactory
+    PlanService ..> TrainingPlanBuilder : directs
+    AdaptationService --> AdaptationPipeline
+    AdaptationService --> PlanCommand : execute, undo
+    StrategyFactory ..> PlanningStrategy : creates
+    TrainingPlanBuilder ..> TrainingPlan : builds
+    PlanCommand --> TrainingPlan
+    CoachSession --> TrainingPlan
+    LLMClient <|-- OllamaAdapter
+    CoachAgent <|-- LangChainCoachAgent
+    Storage <|-- JsonStorage
+    CatalogLoader <|-- JsonCatalogLoader
+```
+
+## Sequence diagram: onboarding to the first plan
+
+The path after the user confirms the onboarding answers (`OnboardingState.finish()`,
+`PlanService.generate()`). The LLM steps follow the retry rule: at most 3 attempts, then the
+deterministic fallback.
+
+```mermaid
+sequenceDiagram
+    participant UI as CLI / web UI
+    participant S as CoachSession
+    participant O as OnboardingState
+    participant OS as OnboardingService
+    participant P as PlanService
+    participant F as StrategyFactory
+    participant St as PlanningStrategy
+    participant L as LLMClient (OllamaAdapter)
+    participant B as TrainingPlanBuilder
+    participant DB as Storage
+
+    UI->>S: handle("yes")
+    S->>O: handle(session, "yes")
+    O->>OS: extract(answers)
+    OS->>L: extract_profile(answers) (up to 3 attempts)
+    L-->>OS: UserProfile
+    OS-->>O: UserProfile
+    O->>OS: save(profile)
+    OS->>DB: save_profile(profile)
+    O->>P: generate(profile)
+    P->>F: create(profile)
+    F-->>P: Strategy for the goal
+    P->>St: constraints(profile)
+    loop at most 3 attempts
+        P->>L: generate_plan(profile, constraints, pool, previous_error)
+        L-->>P: PlanDraft (week 1: exercise ids)
+        P->>B: start_week, add_session, add_exercise (numbers from St.prescribe)
+        P->>St: add_progression_weeks(builder, profile)
+        P->>B: build()
+        B-->>P: TrainingPlan, or PlanValidationError
+    end
+    opt every attempt failed
+        P->>St: add_fallback_week, add_progression_weeks
+        P->>B: build()
+    end
+    P->>L: summarize_plan(profile, plan) (or a template)
+    P->>DB: save_plan(plan)
+    P-->>O: TrainingPlan
+    O-->>S: PlanReviewState
+    S-->>UI: summary and plan
+```

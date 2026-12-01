@@ -40,11 +40,6 @@ NEW_PROFILE = """
 """
 
 
-def exercise_name(exercise_id: str) -> str:
-    """"goblet_squat" -> "Goblet squat"."""
-    return readable(exercise_id)
-
-
 def dose(exercise: PlannedExercise) -> str:
     """Sets, reps or time, and load, e.g. "3 × 8 · 12.5 kg" or "2 × 30 s"."""
     if exercise.load_type == "time":
@@ -64,7 +59,7 @@ def current_week(plan: TrainingPlan) -> int:
 def _session_card(session: Session) -> str:
     """One training day: weekday, focus, status and its exercises."""
     rows = "".join(
-        f'<li><span class="fa-ex">{escape(exercise_name(e.exercise_id))}</span>'
+        f'<li><span class="fa-ex">{escape(readable(e.exercise_id))}</span>'
         f'<span class="fa-dose">{escape(dose(e))}</span>'
         f'<span class="fa-rest">rest {e.rest_s} s</span></li>'
         for e in session.exercises)

@@ -113,18 +113,6 @@ def as_markdown(text: str) -> str:
     return "\n".join(lines)
 
 
-def as_messages(history: list | None) -> list[Message]:
-    """Gradio sometimes keeps the plain (user, assistant) pairs: normalise them to messages."""
-    messages: list[Message] = []
-    for item in history or []:
-        if isinstance(item, dict):
-            messages.append(item)
-        elif isinstance(item, (list, tuple)) and len(item) == 2:  # the old pair format
-            messages.append({"role": "user", "content": item[0]})
-            messages.append({"role": "assistant", "content": item[1]})
-    return messages
-
-
 def reply_to(session: CoachSession, message: str) -> str:
     """The coach's answer to one message, exactly like one line in the CLI."""
     try:
@@ -182,7 +170,7 @@ class Tab:
         """Step 1: show the user's message and the "thinking" bubble at once; remember the
         message for the reply. While a message is still being answered, another one (e.g. a
         second click on a quick button) is ignored, so a choice is never sent twice."""
-        history = as_messages(history)
+        history = list(history or [])
         if self.pending:
             return history
         self.pending = (message or "").strip()
@@ -193,7 +181,7 @@ class Tab:
 
     def answer(self, history: list | None) -> list[Message]:
         """Step 2: the coach's reply to the remembered message (the slow part)."""
-        history = as_messages(history)
+        history = list(history or [])
         if self.pending:
             message, self.pending = self.pending, ""
             if history and history[-1].get("role") == "assistant":

@@ -45,7 +45,6 @@ class AgentRun:
     """What one agent run produced: the Feedback it submitted, if any."""
 
     feedback: Feedback | None = None
-    report: str = ""
 
 
 class LangChainCoachAgent(CoachAgent):
@@ -78,7 +77,7 @@ class LangChainCoachAgent(CoachAgent):
             # only needs to know that this attempt failed and why.
             raise LLMError(f"{type(error).__name__}: {error}") from error
         if run.feedback is None:
-            raise LLMError(f"the agent did not submit feedback: {run.report or 'no tool call'}")
+            raise LLMError("the agent did not submit feedback")
         return run.feedback
 
     # ------------------------------------------------------------------- the tools
@@ -116,12 +115,8 @@ class LangChainCoachAgent(CoachAgent):
                                                missed_sessions, pain_location)
             if problem is not None:
                 return problem
-            if context.submit is None:
-                return "The app cannot record feedback at the moment."
-            changes = context.submit(feedback)
             run.feedback = feedback
-            run.report = "; ".join(changes) if changes else CONFIRMATION
-            return run.report
+            return CONFIRMATION
 
         @tool
         def undo_last_change() -> str:

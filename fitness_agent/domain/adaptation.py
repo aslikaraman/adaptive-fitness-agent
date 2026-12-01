@@ -96,6 +96,11 @@ class AdaptationContext:  # pylint: disable=too-many-instance-attributes
         return bool(self.error)
 
     @property
+    def week_number(self) -> int:
+        """The number of the logged session's week (0 before the pipe has found it)."""
+        return 0 if self.week is None else self.week.number
+
+    @property
     def exercises(self) -> list[PlannedExercise]:
         """The exercises of the logged session."""
         return [] if self.session is None else list(self.session.exercises)
@@ -128,11 +133,6 @@ class AdaptationPipeline:
     def __init__(self, filters: list[AdaptationFilter] | None = None) -> None:
         """filters defaults to SafetyFilter -> ScheduleFilter -> LoadFilter."""
         self._filters = filters or [SafetyFilter(), ScheduleFilter(), LoadFilter()]
-
-    @property
-    def filters(self) -> list[AdaptationFilter]:
-        """The filters of this pipe, in order."""
-        return list(self._filters)
 
     def run(self, context: AdaptationContext) -> AdaptationContext:
         """Run the pipe; on any error drop the Commands and leave the plan untouched."""
@@ -314,7 +314,7 @@ class SafetyFilter(AdaptationFilter):
         sets_delta, reps_delta, factor = step_down(planned)
         context.commands.append(AdjustVolumeCommand(
             "pain: one load step less", planned.exercise_id, sets_delta, reps_delta, factor,
-            week=0 if context.week is None else context.week.number))
+            week=context.week_number))
 
 
 class ScheduleFilter(AdaptationFilter):
@@ -408,7 +408,7 @@ class LoadFilter(AdaptationFilter):
             context.commands.append(AdjustVolumeCommand(
                 "too easy: one load step up", planned.exercise_id, sets_delta, reps_delta,
                 factor, increase=True,
-                week=0 if context.week is None else context.week.number))
+                week=context.week_number))
         if last_time:
             verb = "has" if len(last_time) == 1 else "have"
             context.say(f"{', '.join(last_time)} {verb} no later session in this plan, so "
@@ -420,12 +420,12 @@ class LoadFilter(AdaptationFilter):
         if planned.sets > MIN_SETS and may_decrease(context, loses_set=True):
             context.commands.append(AdjustVolumeCommand(
                 f"{reason}: one set less", planned.exercise_id, sets_delta=-1,
-                week=0 if context.week is None else context.week.number))
+                week=context.week_number))
             return
         sets_delta, reps_delta, factor = step_down(planned)
         context.commands.append(AdjustVolumeCommand(
             f"{reason}: one load step less", planned.exercise_id, sets_delta, reps_delta,
-            factor, week=0 if context.week is None else context.week.number))
+            factor, week=context.week_number))
 
     @staticmethod
     def _hardest(context: AdaptationContext) -> PlannedExercise | None:

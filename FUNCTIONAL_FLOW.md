@@ -77,8 +77,9 @@ TrainingPlan (holds the weeks; Memento originator)
         └─ PlannedExercise (Leaf)  exercise_id, load_type (kg|bw|time, copied from the catalog),
                                    sets, reps, load (kg | 0 for bodyweight | seconds), rest_s
 
-  Week, Session and PlannedExercise share total_sets(): the leaf returns its sets, a composite
-  adds up its children (used by the Builder's weekly set limits and the adaptation guardrails)
+  PlanComponent is the common interface of Week, Session and PlannedExercise: total_sets() —
+  the leaf returns its sets, a composite adds up its children (used by the Builder's weekly set
+  limits and the adaptation guardrails)
 
 Feedback
   session_ref, rpe (1..10), pain (bool), pain_region?,
@@ -486,7 +487,7 @@ services.
 | **State** | §3–§6 — `OnboardingState`, `PlanReviewState`, `FeedbackState`, `AdaptationState`; each returns the next state |
 | **Adapter** | §3.2, §4.4 — `OllamaAdapter` implements `LLMClient`; the domain never imports LangChain |
 | **Strategy + Factory Method** | §4.1–4.2 — one planning strategy per goal; `StrategyFactory` picks it |
-| **Composite** | §2 — `TrainingPlan → Week → Session → PlannedExercise`; `total_sets()` at every level |
+| **Composite** | §2 — `TrainingPlan → Week → Session → PlannedExercise`; the common interface `PlanComponent.total_sets()` |
 | **Builder** | §4.5 — `TrainingPlanBuilder` assembles the Composite step by step for two callers (LLM draft, fallback); `build()` runs the validation gate |
 | **Pipes & Filters** | §6.1 — `SafetyFilter → ScheduleFilter → LoadFilter`, common `process()` interface, `AdaptationContext` as data format |
 | **Command + Memento** | §6.5 — every change is a Command storing a Memento; undo restores the last feedback cycle |

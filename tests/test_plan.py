@@ -3,7 +3,8 @@
 import pytest
 
 from fitness_agent.domain.commands import PlanCommand
-from fitness_agent.domain.plan import PlannedExercise, Session, TrainingPlan, Week
+from fitness_agent.domain.plan import (PlanComponent, PlannedExercise, Session, TrainingPlan,
+                                       Week)
 
 
 def make_plan() -> TrainingPlan:
@@ -23,6 +24,15 @@ def test_total_sets_is_summed_at_every_level():
     session = plan.weeks[0].sessions[0]
     assert [e.total_sets() for e in session.exercises] == [3, 3, 2]
     assert session.total_sets() == plan.weeks[0].total_sets() == 8
+
+
+def test_every_level_implements_the_common_component_interface():
+    """Leaf and composites share one interface, so a client treats them alike."""
+    plan = make_plan()
+    week = plan.weeks[0]
+    parts = [week, week.sessions[0], *week.sessions[0].exercises]
+    assert all(isinstance(part, PlanComponent) for part in parts)
+    assert sum(part.total_sets() for part in week.sessions[0].exercises) == week.total_sets()
 
 
 def test_memento_restores_the_plan_in_place():

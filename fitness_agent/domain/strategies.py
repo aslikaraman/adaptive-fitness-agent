@@ -15,6 +15,7 @@ from abc import ABC, abstractmethod
 from pydantic import BaseModel, Field
 
 from fitness_agent.domain.models import Exercise, UserProfile
+from fitness_agent.domain.commands import round_load
 from fitness_agent.domain.plan import MIN_SETS, PlannedExercise
 
 MAX_WEEKS = 4
@@ -33,9 +34,9 @@ def _weight(exercise: Exercise) -> int:
     return max(EQUIPMENT_WEIGHT[item] for item in exercise.required_equipment)
 
 
-def _round_to(value: float, step: float) -> float:
-    """Round value to the nearest multiple of step."""
-    return round(value / step) * step
+def _longer(exercise: PlannedExercise, factor: float) -> tuple[int, int, float, int]:
+    """A timed exercise's numbers with each set lasting factor times as long."""
+    return exercise.sets, exercise.reps, round_load(exercise.load * factor, "time"), exercise.rest_s
 
 
 class Prescription(BaseModel):
@@ -111,21 +112,17 @@ class SplitStrategy(PlanningStrategy):
     MINOR_SETS: int = 3
 
     # ------------------------------------------------------------------ the split
-    def _sessions(self, profile: UserProfile) -> tuple[tuple[int, str], ...]:
+    def sessions(self, profile: UserProfile) -> list[tuple[int, str]]:
         """The (day, focus) pairs for the profile's days, at most 6 so one rest day is left
-        (a minor trains at most 4 days, FUNCTIONAL_FLOW.md §3)."""
+        (a minor trains at most 4 days, FUNCTIONAL_FLOW.md §3 and §4.2)."""
         days = min(profile.days_per_week, MAX_SESSIONS_PER_WEEK)
         if profile.minor:
             days = min(days, MINOR_MAX_SESSIONS)
-        return self.SPLITS[days]
-
-    def sessions(self, profile: UserProfile) -> list[tuple[int, str]]:
-        """The (day, focus) of every session (FUNCTIONAL_FLOW.md §4.2)."""
-        return list(self._sessions(profile))
+        return list(self.SPLITS[days])
 
     def constraints(self, profile: UserProfile) -> str:
         """The skeleton as prompt text, including the limits the Builder will check."""
-        sessions = self._sessions(profile)
+        sessions = self.sessions(profile)
         low, high = self.weekly_set_limits(profile)
         lines = [f"Plan week 1 with exactly {len(sessions)} sessions:",
                  f"- {self.EXERCISES_PER_SESSION} exercises per session",
@@ -179,7 +176,7 @@ class SplitStrategy(PlanningStrategy):
         load = self.START_LOAD[(profile.fitness_level, exercise.is_compound)]
         if profile.minor:
             load *= self.MINOR_LOAD
-        return _round_to(load, 0.5)
+        return round_load(load, "kg")
 
     def weekly_set_limits(self, profile: UserProfile) -> tuple[int, int]:
         """(min, max) sets per week.
@@ -188,7 +185,7 @@ class SplitStrategy(PlanningStrategy):
         fallback still passes for a heavily restricted profile with a small allowed pool;
         the maximum leaves room for the one extra set that week 3 may add.
         """
-        sessions = len(self._sessions(profile))
+        sessions = len(self.sessions(profile))
         return sessions * MIN_SETS, sessions * self.EXERCISES_PER_SESSION * self.set_ceiling
 
     @property
@@ -200,7 +197,7 @@ class SplitStrategy(PlanningStrategy):
     def add_fallback_week(self, builder, profile: UserProfile, pool: list[Exercise]) -> None:
         """Build week 1 with fixed selection rules: the focus's patterns, compounds first."""
         builder.start_week(1)
-        for day, focus in self._sessions(profile):
+        for day, focus in self.sessions(profile):
             builder.add_session(day, focus)
             for exercise in self._select(pool, focus):
                 numbers = self.prescribe(exercise, profile)
@@ -237,47 +234,44 @@ class SplitStrategy(PlanningStrategy):
             for session in week_one.sessions:
                 builder.add_session(session.day_of_week, session.focus)
                 for exercise in session.exercises:
-                    sets, reps, load, rest_s = self._progress(exercise, number, profile)
+                    sets, reps, load, rest_s = self._progress(exercise, number)
                     builder.add_exercise(exercise.exercise_id, sets, reps, load, rest_s)
 
-    def _progress(self, exercise: PlannedExercise, week: int, profile: UserProfile):
+    def _progress(self, exercise: PlannedExercise, week: int):
         """The numbers of one exercise in week 2, 3 or 4 (the goal's progression rule)."""
         if week == 2:
-            return self._week_two(exercise, profile)
+            return self._week_two(exercise)
         if week == 3:
-            return self._week_three(exercise, profile)
-        return self._deload(exercise, profile)
+            return self._week_three(exercise)
+        return self._deload(exercise)
 
     def _more_reps(self, exercise: PlannedExercise) -> int:
         """One rep more per set - but never fewer than now, and never above the ceiling."""
         return exercise.reps + 1 if exercise.reps < self.REP_CEILING else exercise.reps
 
-    def _week_two(self, exercise: PlannedExercise, profile: UserProfile):
+    def _week_two(self, exercise: PlannedExercise):
         """Week 2: one rep more per set; a timed exercise runs 10 % longer."""
-        del profile
         if exercise.load_type == "time":
-            return exercise.sets, exercise.reps, _round_to(exercise.load * 1.1, 5), exercise.rest_s
+            return _longer(exercise, 1.1)
         return exercise.sets, self._more_reps(exercise), exercise.load, exercise.rest_s
 
-    def _week_three(self, exercise: PlannedExercise, profile: UserProfile):
+    def _week_three(self, exercise: PlannedExercise):
         """Week 3: one rep more, or - at the ceiling - more load or one set more."""
-        del profile
         if exercise.load_type == "time":
-            return exercise.sets, exercise.reps, _round_to(exercise.load * 1.2, 5), exercise.rest_s
+            return _longer(exercise, 1.2)
         if exercise.reps < self.REP_CEILING:
             return exercise.sets, exercise.reps + 1, exercise.load, exercise.rest_s
         if exercise.load_type == "kg":
             return exercise.sets, exercise.reps, \
-                _round_to(exercise.load * (1 + self.LOAD_STEP), 0.5), exercise.rest_s
+                round_load(exercise.load * (1 + self.LOAD_STEP), "kg"), exercise.rest_s
         return min(exercise.sets + 1, self.set_ceiling), exercise.reps, exercise.load, \
             exercise.rest_s
 
-    def _deload(self, exercise: PlannedExercise, profile: UserProfile):
+    def _deload(self, exercise: PlannedExercise):
         """Week 4: one set less and 10 % less load, so the body recovers before the next cycle."""
-        del profile
         sets = min(exercise.sets, max(MIN_SETS, exercise.sets - self.DELOAD_SETS))
         if exercise.load_type in ("kg", "time"):
-            load = _round_to(exercise.load * self.DELOAD_LOAD, 0.5)
+            load = round_load(exercise.load * self.DELOAD_LOAD, exercise.load_type)
         else:
             load = exercise.load
         return sets, exercise.reps, load, exercise.rest_s
@@ -353,18 +347,16 @@ class EnduranceStrategy(SplitStrategy):
         ("advanced", True): 20.0, ("advanced", False): 8.0,
     }
 
-    def _week_two(self, exercise: PlannedExercise, profile: UserProfile):
+    def _week_two(self, exercise: PlannedExercise):
         """Week 2: the sessions run 10 % longer, or one rep more per set."""
-        del profile
         if exercise.load_type == "time":
-            return exercise.sets, exercise.reps, _round_to(exercise.load * 1.1, 5), exercise.rest_s
+            return _longer(exercise, 1.1)
         return exercise.sets, self._more_reps(exercise), exercise.load, exercise.rest_s
 
-    def _week_three(self, exercise: PlannedExercise, profile: UserProfile):
+    def _week_three(self, exercise: PlannedExercise):
         """Week 3: another 20 % longer than week 1, or one set more of the strength work."""
-        del profile
         if exercise.load_type == "time":
-            return exercise.sets, exercise.reps, _round_to(exercise.load * 1.2, 5), exercise.rest_s
+            return _longer(exercise, 1.2)
         return min(exercise.sets + 1, self.set_ceiling), exercise.reps, exercise.load, \
             exercise.rest_s
 
@@ -403,17 +395,15 @@ class FatLossStrategy(SplitStrategy):
         ("advanced", True): 40.0, ("advanced", False): 12.5,
     }
 
-    def _week_two(self, exercise: PlannedExercise, profile: UserProfile):
+    def _week_two(self, exercise: PlannedExercise):
         """Week 2: the rests get shorter, so the same work is done in less time."""
-        del profile
         return exercise.sets, exercise.reps, exercise.load, \
             max(self.MIN_REST_S, exercise.rest_s - self.SHORTER_REST_S)
 
-    def _week_three(self, exercise: PlannedExercise, profile: UserProfile):
+    def _week_three(self, exercise: PlannedExercise):
         """Week 3: one rep more per set, or one set more at the ceiling."""
-        del profile
         if exercise.load_type == "time":
-            return exercise.sets, exercise.reps, _round_to(exercise.load * 1.2, 5), exercise.rest_s
+            return _longer(exercise, 1.2)
         if exercise.reps < self.REP_CEILING:
             return exercise.sets, exercise.reps + 1, exercise.load, exercise.rest_s
         return min(exercise.sets + 1, self.set_ceiling), exercise.reps, exercise.load, \

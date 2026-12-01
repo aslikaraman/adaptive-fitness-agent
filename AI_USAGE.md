@@ -32,6 +32,23 @@ used the tool for, what it produced, what we did ourselves and how we checked th
 - **Our part:** the decision on the knee-friendly squat for the catalog; approval of every change.
 - **Checked by:** reproducing each finding first, tests, the integration tests against qwen3.
 
+### 2026-12-01 · Claude Code (Claude Opus 5.5) · Alignment with the lecture slides
+- **Used for:** checking every pattern against the lecture decks.
+- **AI produced:** the common Composite interface `PlanComponent` with a test; PATTERNS.md with
+  Template Method as a lecture pattern, Known Uses and the answers to the slides' open questions.
+- **Our part:** providing the decks; approval of every change.
+- **Checked by:** tests, pylint, the layer checks.
+
+### 2026-12-01 · Claude Code (Claude Opus 5.5) · Metrics and UML diagrams
+- **Used for:** measuring the evaluation metrics on the baseline and the final version, and drawing
+  the UML diagrams.
+- **AI produced:** METRICS.md with the measurements, the scripts in `metrics/` for our own two
+  metrics, the scalability experiment (in a discarded copy), the Mermaid class and sequence
+  diagrams in UML.md and PATTERNS.md, and a check of every inheritance arrow against the code.
+- **Our part:** the choice of metrics and of the diagram tool; approval of every change.
+- **Checked by:** the tests of the experiment copy, the scripts' output, the arrow check
+  (it found one wrong arrow, which was fixed).
+
 ## Rahul
 
 ### 2026-11-15 · Arena.ai Agent Mode (Claude family) · Functional flow

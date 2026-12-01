@@ -1,13 +1,15 @@
 """The TrainingPlan Composite and its Memento.
 
-TrainingPlan -> Week -> Session -> PlannedExercise. Week and Session are
-composites and PlannedExercise is the leaf; they share one operation,
-total_sets(): the leaf returns its own sets and a composite adds up its
-children, so one call on a week reaches every exercise (the Builder's volume
-check and the adaptation guardrails use it). The TrainingPlan holds the weeks
-and is the Memento's originator.
+TrainingPlan -> Week -> Session -> PlannedExercise. PlanComponent is the
+common interface of all granularities (the lecture's Component): Week and
+Session are composites that forward total_sets() to their children, and
+PlannedExercise is the leaf that answers it directly. So one call on a week
+reaches every exercise (the Builder's volume check and the adaptation
+guardrails use it). The TrainingPlan holds the weeks and is the Memento's
+originator.
 """
 
+from abc import ABC, abstractmethod
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -20,7 +22,15 @@ SessionStatus = Literal["planned", "done", "missed", "dropped"]
 MIN_SETS = 2
 
 
-class PlannedExercise(BaseModel):
+class PlanComponent(ABC):
+    """Composite: the common interface of every level of the plan (Component)."""
+
+    @abstractmethod
+    def total_sets(self) -> int:
+        """The sets of this part of the plan, all its children included."""
+
+
+class PlannedExercise(BaseModel, PlanComponent):
     """Leaf: one exercise with its prescription.
 
     load is kg for "kg", 0 for "bw" (bodyweight) and seconds per set for "time".
@@ -38,7 +48,7 @@ class PlannedExercise(BaseModel):
         return self.sets
 
 
-class Session(BaseModel):
+class Session(BaseModel, PlanComponent):
     """Composite: one training day."""
 
     day_of_week: int = Field(ge=1, le=7)
@@ -51,7 +61,7 @@ class Session(BaseModel):
         return sum(exercise.total_sets() for exercise in self.exercises)
 
 
-class Week(BaseModel):
+class Week(BaseModel, PlanComponent):
     """Composite: one week of sessions."""
 
     number: int = Field(ge=1, le=4)
