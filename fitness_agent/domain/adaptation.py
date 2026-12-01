@@ -266,8 +266,8 @@ class SafetyFilter(AdaptationFilter):
                 replacement.load_type, self.reps_for(replacement, planned),
                 self.restart_load(context, planned, replacement),
                 hold_pattern=entry.movement_pattern, until_week=until_week))
-            context.say(f"{entry.name} is replaced by {replacement.name}, starting at 70 % of "
-                        "the old load.")
+            context.say(f"{entry.name} is replaced by {replacement.name}, "
+                        f"{self.restart_text(context, replacement)}.")
         return context
 
     @staticmethod
@@ -288,6 +288,16 @@ class SafetyFilter(AdaptationFilter):
         if replacement.load_type == "kg":
             return planned.reps
         return max(1, replacement.default_rep_range[0])
+
+    @staticmethod
+    def restart_text(context: AdaptationContext, replacement: Exercise) -> str:
+        """How the replacement starts, in the words of restart_load() and reps_for()."""
+        if replacement.load_type == "kg" or (replacement.load_type == "time"
+                                             and context.strategy is None):
+            return "starting at 70 % of the old load"
+        if replacement.load_type == "time":
+            return "starting at the plan's time for it"
+        return "starting at the bottom of its rep range"
 
     @staticmethod
     def restart_load(context: AdaptationContext, planned: PlannedExercise,

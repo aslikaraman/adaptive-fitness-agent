@@ -199,7 +199,8 @@ def test_knee_pain_swaps_the_offending_exercise():
         assert "mountain_climber" in exercises_of(plan, week, 5)
     assert plan.held_patterns == {"cardio": 2}               # held until the end of next week
     assert any(WARNING in message for message in messages)
-    assert any("70 %" in message for message in messages)
+    # a timed replacement starts at the Strategy's time for it, not at 70 % of the old time
+    assert any("starting at the plan's time for it" in message for message in messages)
 
 
 def test_knee_pain_on_a_squat_swaps_it_for_the_knee_friendly_box_squat():
@@ -250,7 +251,9 @@ def test_lower_back_pain_swaps_the_squat_for_a_safe_squat():
     assert "bw_squat" in exercises_of(plan, 2, 5)
     assert after[(2, 5, "bw_squat")] == (before[(2, 5, "back_squat")][0], 10, 0.0)
     assert plan.held_patterns == {"squat": 2}
-    assert WARNING in "\n".join(messages)
+    text = "\n".join(messages)
+    assert WARNING in text
+    assert "starting at the bottom of its rep range" in text and "70 %" not in text
 
 
 # -------------------------------------------------------------------------- §12 row 8
