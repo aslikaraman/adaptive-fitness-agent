@@ -44,13 +44,17 @@ patterns.
   and every change touches everything.
 - **Forces:** a change should stay inside one component; responsibilities need clear boundaries;
   interfaces should be stable; parts should be exchangeable (another LLM provider, another user
-  interface).
+  interface) and reusable (the same application layer for the CLI and the web UI); smaller parts
+  are easier to understand.
 - **Solution:** four layers, `domain` ← `application` ← `infrastructure` ← `interface`; a layer only
   uses the layers below it (checked by import-linter). The interfaces are abstract base classes in
-  `application/`; `interface/main.py` composes the layers at runtime. Details: [ARCHITECTURE.md](ARCHITECTURE.md).
+  `application/`; `interface/main.py` composes the layers at runtime. The implementation decisions
+  (composition, interfaces, skipping layers, state, black boxes) are in [ARCHITECTURE.md](ARCHITECTURE.md).
 - **Consequences:** + swapping the LLM, the storage or the user interface touches one layer (the CLI
   and the web UI share all other layers); + every layer is tested alone. − a new field (e.g. in
-  `Feedback`) passes through the domain, the agent tool and the user interface.
+  `Feedback`) passes through the domain, the agent tool and the user interface; − the right
+  granularity is a judgement call (four layers, not more); − some indirection, negligible next to
+  the time an LLM call takes.
 - **Known uses:** the TCP/IP protocol stack; operating systems (kernel, system libraries,
   applications); LangChain, which separates the model integrations from the agent logic.
 
@@ -90,14 +94,18 @@ classDiagram
 - **Context:** every workout feedback is processed by the same sequence of independent rules.
 - **Problem:** the adaptation should be split into processing stages instead of one large function.
 - **Forces:** stages should be exchangeable and reorderable; small stages are easier to reuse and
-  test; safety must be decided before any increase.
-- **Solution:** `SafetyFilter → ScheduleFilter → LoadFilter` with the common interface
-  `process(context)`. `AdaptationContext` is the data passed along the pipe; `AdaptationPipeline.run()`
-  pushes it through the filters, whose default order is defined in one place. If a filter fails, no
+  test; safety must be decided before any increase. (Different input sources, stored interim
+  results and parallel processing are not needed: there is one feedback at a time.)
+- **Solution:** the task is divided into the sequence `SafetyFilter → ScheduleFilter → LoadFilter`
+  with the common interface `process(context)`. `AdaptationContext` is the data format passed
+  along the pipe; the connection is push: `AdaptationPipeline.run()` pushes the context through the
+  filters, whose default order is set up in one place. Error handling: if a filter fails, no
   Command is executed and the plan stays unchanged.
 - **Consequences:** + a new rule is a new filter, testable alone; + the order is visible in one place,
-  and `SafetyFilter` runs first, so safety is decided before any increase. − shared information (e.g. "no increase after pain") has to travel in the context; − the order of
-  the filters matters.
+  and `SafetyFilter` runs first, so safety is decided before any increase. − shared information
+  (e.g. "no increase after pain") has to travel in the context; − the order of the filters
+  matters; − error handling is crucial, so it is designed and tested (a failing filter changes
+  nothing).
 - **Known uses:** Unix shell pipelines (`cat file | grep x | sort`); the passes of a compiler
   (lexer, parser, optimizer, code generator); LangChain's runnable chains (`prompt | model | parser`).
 
@@ -138,7 +146,9 @@ classDiagram
 - **Solution:** `CoachSession` is the Context: it holds the current state and offers `handle(text)`
   to the user interfaces. `CoachState` is the common interface of `OnboardingState`,
   `PlanReviewState`, `FeedbackState` and `AdaptationState`. Each `handle()` returns the next state,
-  so the states make the transitions; `CoachSession` only stores and calls the current one.
+  so the states make the transitions; `CoachSession` only stores and calls the current one. The
+  state objects are not shared between sessions, because the asking states hold the answers of one
+  conversation.
 - **Consequences:** + a new phase is a new class; + both user interfaces get the same flow by passing
   text to `CoachSession.handle()`. − four extra classes for the flow.
 - **Known uses:** a TCP connection (LISTEN, ESTABLISHED, CLOSE_WAIT, ...); the order states of an
@@ -265,8 +275,10 @@ primitive operations, `after_answer()` is a hook with an empty default.
   - The history keeps the executed Commands, one entry per feedback cycle; a new plan starts with
     an empty history.
 - **Consequences:** + undo and the change history need no extra code in the filters; + filters only
-  decide, Commands change. − more objects and one plan snapshot per change. The history is kept in
-  memory only, so a stored snapshot cannot be altered outside the application.
+  decide, Commands change; + the two patterns combine well: the Command decides when a snapshot
+  is taken, the Memento keeps the plan's internals encapsulated. − more objects; each Command
+  stores all its parameters and one plan snapshot. The history is kept in memory only, so a stored
+  snapshot cannot be altered outside the application.
 - **Known uses:** undo/redo in text and image editors; task queues that store each job as an
   object with its parameters (e.g. Celery tasks); database transactions that are rolled back to
   their state before the change.
@@ -302,11 +314,13 @@ classDiagram
 ### Adapter (Wrapping)
 
 - **Context:** the application needs a language model, provided by LangChain and Ollama.
-- **Problem:** their calls, output types and exceptions would leak into the application code.
+- **Problem:** external API details (LangChain's and Ollama's calls, output types and exceptions)
+  would leak into the application code.
 - **Forces:** the application should not depend on one provider; tests should run without a model.
 - **Solution:** `LLMClient` (target, `application/`) ← `OllamaAdapter` (adapter, `infrastructure/`)
   → `ChatOllama` (adaptee). The adapter translates the calls into prompts and the model's output or
-  errors into domain types or `LLMError`. `FakeLLMClient` implements the same interface for tests.
+  errors into domain types or `LLMError`, so the external interface is isolated in one class.
+  `FakeLLMClient` implements the same interface for tests.
 - **Consequences:** + a new provider is one new class; + all unit tests run without Ollama. − one
   extra interface and translation layer.
 - **Known uses:** LangChain's chat model integrations (`ChatOllama` and others) adapt each provider
@@ -339,12 +353,19 @@ classDiagram
 - **Problem:** the callers must get a Strategy without knowing its concrete class.
 - **Forces:** the callers only need the common interface; the class cannot be chosen when the code
   is written; the decision belongs in one place.
-- **Solution:** `StrategyFactory.create(profile)` returns a `PlanningStrategy` from a lookup of
-  `goal` to class. The Strategies are stateless, so they are created without constructor
-  arguments; there is one product family, so one concrete factory. Only the factory and the tests name a concrete Strategy.
+- **Solution:** `PlanningStrategy` is the interface every Strategy implements, and
+  `StrategyFactory.create(profile)` creates the right one from a lookup of `goal` to class.
+  Implementation decisions:
+  - naming: `StrategyFactory`, after the product it creates;
+  - constructor parameters: none, the Strategies are stateless;
+  - an explicit abstract interface instead of duck typing, so a Strategy that misses a method
+    fails when it is created;
+  - direct constructions: Python has no private constructors, so by convention only the factory
+    and the tests name a concrete Strategy;
+  - one concrete creator instead of an abstract one, because there is one product family.
 - **Consequences:** + the plan service, the Builder and the adaptation never name a concrete
-  Strategy; + a new goal is one class plus one line in the lookup. − it requires the
-  `PlanningStrategy` interface.
+  Strategy (decoupling of implementation and usage); + a new goal is one class plus one line in
+  the lookup. − it requires the `PlanningStrategy` interface.
 - **Known uses:** LangChain's `init_chat_model()` returns the chat model class for a provider name;
   Python's `pathlib.Path()` returns a `WindowsPath` or a `PosixPath` depending on the system; Java's
   `Calendar.getInstance()` returns the calendar for the locale.
@@ -406,7 +427,9 @@ classDiagram
 - **Forces:** all levels should be treated uniformly; one call should reach all parts.
 - **Solution:** `PlanComponent` is the common interface of all levels, with `total_sets()`. `Week`
   and `Session` are composites that sum their children; `PlannedExercise` is the leaf that answers
-  directly. `TrainingPlan` holds the weeks. `total_sets()` is abstract (no default implementation),
+  directly. `TrainingPlan` holds the weeks. Children are added only by the `TrainingPlanBuilder`
+  and changed only by Commands, so `PlanComponent` declares the operation but no `add()` or
+  `remove()`: no client can build an invalid plan. `total_sets()` is abstract (no default implementation),
   there are no parent references (every call goes downward), an exercise never gets children, and
   the sums are small, so nothing is cached.
 - **Consequences:** + one call on a week reaches every exercise, so the volume rule is written once.
@@ -463,6 +486,22 @@ tests check the same rules end to end).
 | Tight coupling | LangChain, JSON files and `input()`/`print()` inside the rules | Adapter and the interfaces of the application layer | `f71c9da`, `b069233` |
 | Difficult testing | a rule only runs inside the interactive loop with a model | test doubles for every interface; the tests run without a model | all steps |
 
+**How the refactoring was done:** for each smell, the source of the repeated change was named
+first (e.g. the goal-based `if/else` appeared in three places), then a pattern was chosen whose
+structure separates exactly that responsibility (interchangeable goals → Strategy, scattered
+mode checks → State, LangChain details in the rules → Adapter). Each step was one structural
+change in its own commit, with unit and scenario tests written for the rules it moved, and the
+application kept working between the steps. That the behaviour was preserved is measured: the
+adaptation safety rate is 420 of 420 on both the baseline and the final version
+([METRICS.md](METRICS.md)). Later features were added in their own commits, separate from the
+refactoring: the redesigned web UI with the plan panel (`db2e923`) and the confirmation step in
+onboarding (`fe7eb5f`).
+
+**Cost of the patterns:** every pattern adds indirection, so each one is listed with what it
+makes easier and what it costs (Consequences above). Where a simpler construct is enough, it is
+used: the goal-to-class mapping is a lookup table inside `StrategyFactory`, not a class
+hierarchy of factories, and patterns without a credible need are rejected below.
+
 ## Patterns rejected on purpose
 
 Each pattern below was checked against its context and forces and left out because it does not fit
@@ -482,5 +521,5 @@ the application.
 | **MVC** | Its goals (domain logic independent of the user interface, several views) are met by Layers and State: the CLI and the web UI are two views, the plan panel (`plan_view.py`) reads the model's state, and the current State interprets the input. A Controller per view and change notifications are not needed, because the page is redrawn after every input. |
 | **MVP** | A Presenter updates its View explicitly. With one page and no presentation logic beyond rendering the plan, a Presenter would only forward calls. |
 | **MVVM** | It keeps the View in sync with a ViewModel through data binding. Gradio has no binding to a model object, and the panel is re-rendered after each input. |
-| **BLoC** | The View renders states that a BLoC emits as streams. The views send text to `CoachSession` and read one result per request, so there are no streams or concurrent events. |
-| **MOVE** | It connects the parts of asynchronous workflows through events. The workflows run synchronously, one input at a time, in the application services and the State machine. |
+| **BLoC** | The View sends events to a BLoC and renders the states it emits as streams. `CoachSession` plays a similar role (input in, next state out), but synchronously: the views read one result per request, so the stream and subscription infrastructure is not needed. |
+| **MOVE** | It makes workflows explicit Operations and connects them through events. The workflows already have an explicit home in the application services (MOVE's Operations); they run synchronously, one input at a time, so no event connections are needed. |

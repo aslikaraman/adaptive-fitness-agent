@@ -33,8 +33,8 @@ size numbers below, but not of the behaviour that is compared.
 
 ## Scalability (Open/Closed Principle)
 
-**Experiment:** we added a fourth goal ("mobility") and a new adaptation rule ("no increase in the
-deload week") to a copy of each version and counted what had to change. The final version's
+**Experiment:** a fourth goal ("mobility") and a new adaptation rule ("no increase in the
+deload week") were added to a copy of each version, and the changed files were counted. The final version's
 changes were tested (the full test suite passed, including two new tests); the copy was then
 discarded.
 
