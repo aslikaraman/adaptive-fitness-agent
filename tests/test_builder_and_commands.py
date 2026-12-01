@@ -2,6 +2,7 @@
 
 import pytest
 
+from fitness_agent.domain.adaptation import SafetyFilter
 from fitness_agent.domain.builder import PlanValidationError, TrainingPlanBuilder
 from fitness_agent.domain.commands import (AdjustVolumeCommand, RemoveExerciseCommand,
                                            RescheduleCommand, SwapExerciseCommand)
@@ -129,7 +130,6 @@ def test_reschedule_of_a_missing_session_is_an_error():
 
 def test_a_kg_replacement_starts_at_70_percent_of_the_old_load():
     """Pain swap (§6.3 rule 1): a kg replacement restarts at 70 % of the old load."""
-    from fitness_agent.domain.adaptation import SafetyFilter  # pylint: disable=import-outside-toplevel
     by_id = {e.id: e for e in CATALOG}
     planned = PlannedExercise(exercise_id="romanian_deadlift", load_type="kg", sets=3, reps=10,
                               load=40, rest_s=90)

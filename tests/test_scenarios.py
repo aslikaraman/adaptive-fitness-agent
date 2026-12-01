@@ -129,7 +129,6 @@ def test_the_second_increase_in_the_same_week_is_skipped():
     service, storage = adaptation(STRENGTH, plan)
     cycle(service, storage, feedback("w1d1", rpe=3))         # bird_dog: 10 -> 11 reps
     raised = state(plan)
-    assert state(plan)[(2, 1, "bird_dog")][1] == raised[(2, 1, "bird_dog")][1]
     assert raised[(2, 1, "bird_dog")][1] == 11
     messages = cycle(service, storage, feedback("w1d3", rpe=3))
     assert state(plan)[(2, 3, "bird_dog")] == raised[(2, 3, "bird_dog")]
@@ -187,7 +186,7 @@ def test_a_severe_feedback_deloads_the_session():
         assert after[key][0] == max(2, before[key][0] - 1)
 
 
-# -------------------------------------------------------------------------- §12 row 7
+# -------------------------------------------------------------------------- §12 rows 7-8
 def test_knee_pain_swaps_the_offending_exercise():
     """Knee pain: the offending exercise is swapped, the pattern held, the load down."""
     plan = plan_for(CARDIO)
@@ -256,7 +255,7 @@ def test_lower_back_pain_swaps_the_squat_for_a_safe_squat():
     assert "starting at the bottom of its rep range" in text and "70 %" not in text
 
 
-# -------------------------------------------------------------------------- §12 row 8
+# -------------------------------------------------------------------------- §12 row 10
 def test_pain_in_a_region_no_exercise_is_tagged_for_lowers_the_whole_session():
     """Pain no exercise is tagged for: no swap, every exercise -1 load step, warning shown."""
     plan = plan_for(STRENGTH)
@@ -273,7 +272,7 @@ def test_pain_in_a_region_no_exercise_is_tagged_for_lowers_the_whole_session():
     assert WARNING in "\n".join(messages)
 
 
-# -------------------------------------------------------------------------- §12 row 9
+# -------------------------------------------------------------------------- §12 row 11
 def test_incomplete_and_easy_leaves_the_plan_alone_and_shows_the_hint():
     """RPE 4 with unfinished sets: the plan stays, the hint is shown."""
     plan = plan_for(STRENGTH)
@@ -284,7 +283,7 @@ def test_incomplete_and_easy_leaves_the_plan_alone_and_shows_the_hint():
     assert any("Plan unchanged" in message for message in messages)
 
 
-# ------------------------------------------------------------------------- §12 rows 10-11
+# ------------------------------------------------------------------------- §12 rows 12-13
 def test_a_missed_session_is_moved_and_the_rest_day_is_kept():
     """One missed session and a free day: the session is moved, the week keeps a rest day."""
     plan = plan_for(STRENGTH)
@@ -310,7 +309,7 @@ def test_a_missed_session_without_a_free_day_is_dropped_and_blocks_the_increase(
         assert after[key][2] == before[key][2]               # no increase anywhere
 
 
-# ------------------------------------------------------------------------- §12 row 12
+# ------------------------------------------------------------------------- §12 row 14
 def test_pain_and_too_easy_swaps_without_increasing_anything():
     """Pain + RPE 3: rule 1 wins, so the swap happens and nothing is raised."""
     plan = plan_for(STRENGTH)
@@ -323,7 +322,7 @@ def test_pain_and_too_easy_swaps_without_increasing_anything():
     assert plan.held_patterns == {"squat": 2}
 
 
-# ------------------------------------------------------------------------- §12 row 13
+# ------------------------------------------------------------------------- §12 row 15
 @pytest.mark.parametrize("entry", [
     feedback("w1d1", rpe=3),
     feedback("w1d1", rpe=8),
@@ -342,7 +341,7 @@ def test_undo_restores_the_plan_of_the_previous_cycle(entry):
     assert snapshot(plan) == before
 
 
-# ------------------------------------------------------------------------- §12 row 14
+# ------------------------------------------------------------------------- §12 row 16
 @pytest.mark.parametrize("entry", [
     feedback("w1d1", rpe=3),
     feedback("w1d5", rpe=3),
@@ -365,7 +364,7 @@ def test_no_scenario_breaks_the_guardrails(entry):
             assert after[key][2] <= round(before[key][2] * 1.1 * 2) / 2   # at most +10 %
 
 
-# ------------------------------------------------------------------------- §12 row 15
+# ------------------------------------------------------------------------- §12 row 17
 def test_a_failing_filter_changes_nothing():
     """A filter that raises: no Command is executed and the plan stays as it was."""
     plan = plan_for(STRENGTH)

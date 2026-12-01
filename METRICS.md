@@ -61,7 +61,7 @@ Measured with `cohesion` (share of instance attributes each method uses) and `ra
 | Cyclomatic complexity, average | F (69.2) | A (2.8) |
 | Cyclomatic complexity, maximum | F (270), `FitnessCoach.run()` | C (19), `UserProfile`'s input validator |
 | Blocks (classes, functions) above B | 2 of 5 | 2 of 288 |
-| Maintainability index | C (0.0) | all 29 modules A (lowest 21.5) |
+| Maintainability index | C (0.0) | all 29 modules A (lowest 20.9) |
 | Class cohesion (`cohesion`) | 78 % for the one class | 65.8 % average, 66.7 % median, over the 33 classes with instance state; 12 of them 100 % |
 
 **Reading the cohesion number:** the baseline's 78 % looks good but only because one 600-line
