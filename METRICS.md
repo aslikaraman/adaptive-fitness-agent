@@ -1,5 +1,7 @@
 # Metrics: baseline vs. final version
 
+*Adaptive Fitness Agent · Design Patterns UE, TU Graz, WS 2026/27 · Group 7 (Aslı Karaman, B M Mohaiminul Islam Rahul)*
+
 The five evaluation metrics of the course and our two own metrics, measured on the naive
 baseline (git tag `v0-baseline`, one file `coach.py`) and on the final version (`main`).
 Measured on 2026-12-01. Every number can be reproduced with the commands under each section.

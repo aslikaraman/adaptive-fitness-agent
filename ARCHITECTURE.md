@@ -1,5 +1,7 @@
 # Architecture
 
+*Adaptive Fitness Agent · Design Patterns UE, TU Graz, WS 2026/27 · Group 7 (Aslı Karaman, B M Mohaiminul Islam Rahul)*
+
 The application is split into four layers. Each layer is a subpackage of `fitness_agent/`.
 
 ```mermaid

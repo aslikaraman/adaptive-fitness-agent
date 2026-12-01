@@ -2,13 +2,16 @@
 
 from fitness_agent.application.adaptation import NOTHING_TO_UNDO, AdaptationService
 from fitness_agent.application.agent_context import AgentContext
+from fitness_agent.application.planning import PlanService
 from fitness_agent.application.session import CoachSession
-from fitness_agent.domain.models import UserProfile
-from fitness_agent.infrastructure.coach_agent_langchain import LangChainCoachAgent, _read_feedback
+from fitness_agent.domain.models import Feedback, UserProfile
+from fitness_agent.domain.strategies import StrategyFactory
+from fitness_agent.infrastructure.coach_agent_langchain import (AgentRun, LangChainCoachAgent,
+                                                                _read_feedback)
 from fitness_agent.infrastructure.json_catalog_loader import JsonCatalogLoader
 from fitness_agent.interface.cli import GOODBYE, WELCOME, Cli
 from fitness_agent.interface.main import build_session
-from tests.fakes import InMemoryStorage
+from tests.fakes import FakeLLMClient, InMemoryStorage
 
 PROFILE = UserProfile(age=30, fitness_level="beginner", goal="strength", days_per_week=3)
 
@@ -69,7 +72,7 @@ def test_agent_tools_read_submit_and_undo():
     service = AdaptationService(storage, JsonCatalogLoader())
     agent = LangChainCoachAgent(AgentContext(storage, undo=service.undo_last_change),
                                 chat_model=object())
-    run = type("Run", (), {"feedback": None, "report": ""})()
+    run = AgentRun()
     get_profile, get_plan, submit, undo = agent._tools("w1d1", run)  # pylint: disable=protected-access
     assert '"goal":"strength"' in get_profile.invoke({})
     assert get_plan.invoke({}) == "No plan saved yet."
@@ -81,11 +84,6 @@ def test_agent_tools_read_submit_and_undo():
 
 def test_the_explanation_gets_the_full_facts_but_not_the_warning():
     """The LLM explains from the filters' messages, so it cannot guess the reason."""
-    from fitness_agent.application.planning import PlanService  # pylint: disable=import-outside-toplevel
-    from fitness_agent.domain.models import Feedback  # pylint: disable=import-outside-toplevel
-    from fitness_agent.domain.strategies import StrategyFactory  # pylint: disable=import-outside-toplevel
-    from tests.fakes import FakeLLMClient  # pylint: disable=import-outside-toplevel
-
     class RecordingLLM(FakeLLMClient):
         """Records the facts it is asked to explain."""
 

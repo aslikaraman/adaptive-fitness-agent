@@ -1,6 +1,8 @@
 # External Resources
 
-All libraries, models, tools and other resources used in this project. Everything is free.
+*Adaptive Fitness Agent · Design Patterns UE, TU Graz, WS 2026/27 · Group 7 (Aslı Karaman, B M Mohaiminul Islam Rahul)*
+
+All libraries, models, tools and other resources used in this project.
 
 ## Language
 
@@ -53,9 +55,7 @@ The development tools are only run on our code; they are not part of the applica
 
 | Tool | Used for |
 |---|---|
-| [Mermaid](https://mermaid.js.org) (MIT, rendered by GitHub) | All diagrams, including the UML class and sequence diagrams (UML.md, PATTERNS.md) |
+| [Mermaid](https://mermaid.js.org) (MIT, rendered by GitHub and in the PDFs) | All diagrams, including the UML class and sequence diagrams (UML.md, PATTERNS.md) |
+| [marked](https://github.com/markedjs/marked) (MIT) and Google Chrome (print to PDF) | The PDF versions of the Markdown documents |
+| [AI Usage Card](https://ai-cards.org) template v1.0, filled in Microsoft Word | [ai-usage-card.pdf](ai-usage-card.pdf) |
 | Claude Code (Anthropic), Arena.ai Agent Mode | AI assistance, see [ai-usage-card.pdf](ai-usage-card.pdf) |
-
-## Images and visualizations in the slides
-
-_To be added when the slides are made._

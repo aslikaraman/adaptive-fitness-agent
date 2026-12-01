@@ -1,9 +1,10 @@
 # Design Patterns
 
+*Adaptive Fitness Agent · Design Patterns UE, TU Graz, WS 2026/27 · Group 7 (Aslı Karaman, B M Mohaiminul Islam Rahul)*
+
 The patterns we use, why we use them, and the patterns we rejected on purpose. Names, categories
 and descriptions follow the Design Patterns lecture; each pattern is written in the lecture's
-pattern format (Context, Problem, Forces, Solution, Consequences, Known Uses), with the Solution
-showing where it lives in our code and the open questions of the slides answered.
+pattern format (Context, Problem, Forces, Solution, Consequences, Known Uses).
 
 ## Governing rule
 
@@ -90,7 +91,7 @@ classDiagram
   safety must come before any increase.
 - **Solution:** `SafetyFilter → ScheduleFilter → LoadFilter` with the common interface
   `process(context)`; `AdaptationContext` is the data format passed along the pipe; a push pipeline
-  (`AdaptationPipeline.run()`), set up by `default_pipeline()`. Error handling: if a filter fails, no
+  (`AdaptationPipeline.run()`) whose default filter order is set in one place. Error handling: if a filter fails, no
   Command is executed and the plan stays unchanged.
 - **Consequences:** + a new rule is a new filter, testable alone; + the order is visible in one place.
   − shared information (e.g. "no increase after pain") has to travel in the context; − the order of
@@ -470,7 +471,7 @@ from the lecture and left out because they do not fit our app.
 | Pattern | Why not |
 |---|---|
 | **Singleton** | Its Force is "exactly one instance … accessible from a well-known access point"; we create each object once in `main.py` and pass it in, because a global access point would block replacing `OllamaAdapter` with `FakeLLMClient` in tests. |
-| **Abstract Factory** | Its Context is "multiple related families of similar objects"; we have one family (Ollama), and a second one (Groq) only exists if a laptop cannot run Ollama. |
+| **Abstract Factory** | Its Context is "multiple related families of similar objects"; we have one family (Ollama); a second provider would be one new `LLMClient` class, not a family of related objects. |
 | **Prototype** | Its Context is "creation of objects whose classes and properties are not known until run-time"; all our classes and fields are fixed Pydantic models. |
 | **Flyweight** | It shares common state between many expensive objects; our catalog has about 50 exercises, and sessions simply refer to them by `exercise_id`. |
 | **Decorator** | Its design pressure is "many combinations of optional behavior"; our behaviours are not combined: each goal is one Strategy and each rule one filter. |

@@ -1,5 +1,7 @@
 # UML Diagrams
 
+*Adaptive Fitness Agent · Design Patterns UE, TU Graz, WS 2026/27 · Group 7 (Aslı Karaman, B M Mohaiminul Islam Rahul)*
+
 Drawn from the code (checked against `pyreverse -o puml -p fitness_agent fitness_agent`). Each
 pattern also has its own small class diagram in [PATTERNS.md](PATTERNS.md); the sequence of a
 workout feedback is in [FUNCTIONAL_FLOW.md](FUNCTIONAL_FLOW.md) §8.

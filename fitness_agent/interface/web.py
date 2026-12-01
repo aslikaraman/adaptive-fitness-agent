@@ -1,30 +1,15 @@
-"""The thin web chat UI (interface layer): the second view on the same CoachSession.
+"""The thin web chat UI (interface layer): a second view on the same CoachSession.
 
-It does exactly what ``cli.py`` does, only over HTTP instead of a terminal:
+Like the CLI, it starts one session per browser tab and passes every message unchanged to
+``CoachSession.handle()``. A side panel shows the plan, one tab per week (``plan_view``); for
+display it only reads the session's plan, profile, current state and undo history. The quick
+buttons send the same "1", "2", "3", "q" as the typed menu.
 
-* start the session once per browser tab and show what it says (``CoachSession.start()``);
-* pass every message the user types, unchanged, to ``CoachSession.handle(text)``;
-* show the reply.
+A message appears at once with a "Coach is thinking" bubble; the reply replaces it in a second
+step, and the input is locked meanwhile. So the user always sees that the slow LLM step is
+running (GUI lecture: "I clicked and nothing happened").
 
-Next to the chat, a side panel shows the current plan, one tab per week (``plan_view``). For
-display it only reads ``session.plan``, ``session.profile``, the current state and whether the
-undo history is empty; the quick buttons send the same "1", "2",
-"3", "q" that the menu asks for, and "Undo" is shown only while there is a change to undo. At
-the menu, the chat shows the coach's news but not the typed menu and the plan text again: the
-buttons and the panel show those (``for_buttons``). So the
-interface layer still holds no rules: the *current state* of the State machine calls the
-application services (generate the plan, submit feedback, undo the last change). That is why
-the CLI and the web UI share one session type, and why "parts should be exchangeable" is
-visible in the demo (PATTERNS.md, *MVC*).
-
-A message is shown at once together with a "Coach is thinking" bubble with a spinner; the
-reply replaces the bubble in a second step. So the slow LLM steps (about 1-2 minutes for a
-plan with a local model on the CPU) are visible in the chat itself, while the input and the
-Send button are locked. This answers the two "common issues" of the GUI lecture: the user always
-gets feedback ("I clicked and nothing happened"), and the page stays responsive because Gradio
-runs each handler in a worker thread, not in the thread that draws the page.
-
-Run with:  python -m fitness_agent.interface.web        (then open http://localhost:7860)
+Run with:  python -m fitness_agent.interface.web   (then open http://localhost:7860)
 """
 
 from collections.abc import Callable
@@ -41,7 +26,7 @@ from fitness_agent.interface.plan_view import (NEW_PROFILE, WEEKS, current_week,
                                                render_week)
 
 TITLE = "Adaptive Fitness Coach"
-PAGE_TITLE = "Adaptive Fitness Coach · Design Patterns UE, Group 07"
+PAGE_TITLE = "Adaptive Fitness Coach · Design Patterns UE, Group 7"
 HERO = f"""
 <div class="fa-hero">
   <div class="fa-hero-icon">🏋️</div>
@@ -64,7 +49,7 @@ HERO = f"""
 """
 HINT = ("Answer in your own words and press Enter. Building a plan with the local model "
         "takes 1-2 minutes.")
-FOOTER = "Design Patterns UE · TU Graz · Group 07"
+FOOTER = "Design Patterns UE · TU Graz · Group 7"
 GOODBYE = "Bye. Great work, see you at the next session! 💪"
 MORE = "…"
 PLACEHOLDER = "Type your answer …"

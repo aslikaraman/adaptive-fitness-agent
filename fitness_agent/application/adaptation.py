@@ -10,8 +10,7 @@ from fitness_agent.application.catalog_loader import CatalogLoader
 from fitness_agent.application.llm_client import LLMClient, LLMError
 from fitness_agent.application.storage import Storage
 from fitness_agent.domain.adaptation import (COULD_NOT_ADAPT, SEE_PROFESSIONAL,
-                                             AdaptationContext, AdaptationPipeline,
-                                             default_pipeline)
+                                             AdaptationContext, AdaptationPipeline)
 from fitness_agent.domain.catalog import allowed_pool
 from fitness_agent.domain.commands import PlanCommand
 from fitness_agent.domain.models import Feedback
@@ -33,7 +32,7 @@ class AdaptationService:
         the explanation is a template."""
         self._storage = storage
         self._catalog = catalog.load()
-        self._pipeline = pipeline or default_pipeline()
+        self._pipeline = pipeline or AdaptationPipeline()
         self._llm = llm
         self._strategies = strategies or StrategyFactory()
         self._history: list[tuple[TrainingPlan, list[PlanCommand]]] = []

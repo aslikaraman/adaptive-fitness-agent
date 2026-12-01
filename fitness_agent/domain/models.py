@@ -155,7 +155,7 @@ class DraftSession(BaseModel):
     """One session in the LLM's week-1 draft: the chosen exercises, in order (the focus is
     optional; the Strategy names the focus of each day)."""
 
-    focus: str = ""  # optional: the Strategy names the focus of each day
+    focus: str = ""
     exercise_ids: list[str]
 
 

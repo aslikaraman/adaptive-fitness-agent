@@ -27,12 +27,11 @@ from fitness_agent.domain.commands import (AdjustVolumeCommand, PlanCommand, Rem
 from fitness_agent.domain.commands import round_load as rounded
 from fitness_agent.domain.models import Exercise, Feedback, UserProfile
 from fitness_agent.domain.plan import MIN_SETS, PlannedExercise, Session, TrainingPlan, Week
-from fitness_agent.domain.strategies import PlanningStrategy
+from fitness_agent.domain.strategies import MAX_SESSIONS_PER_WEEK, PlanningStrategy
 
-Classification = Literal["SAFETY", "TOO_HARD_SEVERE", "TOO_HARD", "ON_TARGET", "TOO_EASY",
+Classification = Literal["TOO_HARD_SEVERE", "TOO_HARD", "ON_TARGET", "TOO_EASY",
                          "INCOMPLETE_LOW"]
 
-SAFETY = "SAFETY"
 TOO_HARD_SEVERE = "TOO_HARD_SEVERE"
 TOO_HARD = "TOO_HARD"
 ON_TARGET = "ON_TARGET"
@@ -87,7 +86,6 @@ class AdaptationContext:  # pylint: disable=too-many-instance-attributes
     week: Week | None = None
     no_increase: bool = False
     see_professional: bool = False
-    classification: str = ""
     error: str = ""
 
     @property
@@ -153,11 +151,6 @@ class AdaptationPipeline:
             context.commands.clear()
             context.say(COULD_NOT_ADAPT)
         return context
-
-
-def default_pipeline() -> AdaptationPipeline:
-    """The pipe of FUNCTIONAL_FLOW.md §6.1."""
-    return AdaptationPipeline()
 
 
 def find_session(plan: TrainingPlan, session_ref: str) -> tuple[Week, Session]:
@@ -246,7 +239,6 @@ class SafetyFilter(AdaptationFilter):
         if context.session is None or context.week is None:
             raise AdaptationError("the feedback has no session in this plan")
         region = context.feedback.pain_region
-        context.classification = SAFETY
         context.no_increase = True
         context.see_professional = True
         context.say(SEE_PROFESSIONAL)
@@ -310,7 +302,7 @@ class SafetyFilter(AdaptationFilter):
         return 0.0
 
     def _lower(self, context: AdaptationContext, planned: PlannedExercise) -> None:
-        """One load step down, if the guardrails allow it."""
+        """One load step down."""
         sets_delta, reps_delta, factor = step_down(planned)
         context.commands.append(AdjustVolumeCommand(
             "pain: one load step less", planned.exercise_id, sets_delta, reps_delta, factor,
@@ -352,7 +344,7 @@ class ScheduleFilter(AdaptationFilter):
         """The next free day of the week, if one can be added without losing the rest day."""
         used = {session.day_of_week for session in week.sessions}
         for day in range(after_day + 1, 8):
-            if day not in used and len(used) + 1 <= 6:
+            if day not in used and len(used) + 1 <= MAX_SESSIONS_PER_WEEK:
                 return day
         return None
 
@@ -362,13 +354,11 @@ class LoadFilter(AdaptationFilter):
 
     def process(self, context: AdaptationContext) -> AdaptationContext:
         """Classify the feedback and emit the Commands of the rule that won."""
-        if context.feedback.pain:
-            context.classification = SAFETY
+        if context.feedback.pain:  # precedence 1 belongs to SafetyFilter
             return context
         if context.session is None or context.week is None:
             raise AdaptationError("the feedback has no session in this plan")
         classification = classify(context.feedback, context.previous_feedback)
-        context.classification = classification
         if classification == ON_TARGET:
             return context
         if classification == INCOMPLETE_LOW:

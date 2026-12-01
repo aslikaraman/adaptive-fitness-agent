@@ -1,6 +1,7 @@
 # Adaptive Fitness Agent
 
-Team project for **Design Patterns UE (WS 2026/27, TU Graz)** – Example Project 3:
+Team project of **Group 7** (Aslı Karaman, B M Mohaiminul Islam Rahul) for **Design Patterns UE
+(WS 2026/27, TU Graz)** – Example Project 3:
 an agentic AI fitness coach built with LangChain. It onboards the user, generates a
 training plan, asks about past workouts and adapts the plan to the answers.
 
@@ -74,11 +75,10 @@ pytest -m ollama
 ## Baseline (`v0-baseline`)
 
 The git tag `v0-baseline` holds a deliberately naive single-file version of the app (one God object,
-if/else mode handling, copy-pasted prompts) with the same core features: the same questions and
-adaptation rules, in the terminal only. **It is not the
-submission**: it is the "before" version for our metrics and the source of our anti-pattern examples.
-It is not part of the `main` branch. View it on GitHub:
-[v0-baseline](https://github.com/aslikaraman/adaptive-fitness-agent/tree/v0-baseline), or check it
+if/else mode handling, copy-pasted prompts) with the same questions and adaptation rules, in the
+terminal only. **It is not the submission**: it is the "before" version for the metrics and the
+source of the anti-pattern examples, and it is not part of the `main` branch. View it on GitHub
+([v0-baseline](https://github.com/aslikaraman/adaptive-fitness-agent/tree/v0-baseline)) or check it
 out locally:
 
 ```bash

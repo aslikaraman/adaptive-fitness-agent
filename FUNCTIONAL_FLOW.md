@@ -1,5 +1,7 @@
 # Adaptive Fitness Agent — Functional Flow
 
+*Adaptive Fitness Agent · Design Patterns UE, TU Graz, WS 2026/27 · Group 7 (Aslı Karaman, B M Mohaiminul Islam Rahul)*
+
 ## 0. Governing design decision
 
 Two different kinds of logic are kept strictly apart. Everything below follows from this rule:
@@ -91,7 +93,9 @@ PlanDraft (structured output of LLMClient.generate_plan(): week 1 only)
 
 AdaptationContext (the data passed along the pipe)
   feedback, previous_feedback?, plan, profile, strategy (limits),
-  commands[] (emitted so far), no_increase (bool), see_professional (bool), messages[]
+  catalog, pool (the allowed exercises), session and week (the logged one, found by the pipe),
+  commands[] (emitted so far), no_increase (bool), see_professional (bool), messages[],
+  error (set when a filter stops the pipe)
 
 PlanMemento
   snapshot of the TrainingPlan before a change, plus the reason (which rule fired)
@@ -101,8 +105,8 @@ HistoryEntry
   AdaptationService as a (plan, commands) pair
 ```
 
-**Exercise catalog:** `resources/exercise_catalog.json`, our own hand-curated file (not model-generated)
-with about 40–60 exercises covering every movement pattern, every equipment option and all three levels,
+**Exercise catalog:** `resources/exercise_catalog.json`, a hand-checked file (first drafted with AI
+help, every entry reviewed by us) with about 40–60 exercises covering every movement pattern, every equipment option and all three levels,
 so every profile has a non-empty allowed pool (checked by a unit test). Every entry has all `Exercise`
 fields above. `JsonCatalogLoader` loads the file; the domain only receives the list of `Exercise` objects.
 
@@ -115,7 +119,7 @@ in `execute()` before changing anything and restores it in `undo()`. Because `he
 
 ## 3. Flow F1 — Onboarding → `UserProfile`
 
-**Trigger:** first start (no saved profile), or the user chooses "New plan" (CLI: `2`).
+**Trigger:** first start (no saved plan), or the user chooses "New plan" (CLI: `2`).
 **State:** `OnboardingState`.
 
 1. `OnboardingState` asks for six inputs (the CLI shows the questions): **age**, **fitness level**, **goal**, **available days/week**,
@@ -504,8 +508,8 @@ the Builder gate (schema + constraint compliance) **on the first attempt**. We a
 needed the deterministic fallback. Compared across `qwen3:4b` and `qwen3`. After the gate, constraint
 compliance of the *final* plan must always be 100 %.
 
-**Adaptation safety rate** (F4, §6.3): the share of scenario tests where reported pain never leads to a
-load increase. Target: 100 %.
+**Adaptation safety rate** (F4, §6.3): the share of pain scenarios in which no exercise of the remaining
+plan gets more sets, reps or load (a grid of 420 scenarios, see METRICS.md). Target: 100 %.
 
 Scenario tests (run without a real LLM, using `FakeLLMClient`):
 

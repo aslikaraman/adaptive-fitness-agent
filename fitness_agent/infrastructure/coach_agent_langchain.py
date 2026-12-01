@@ -29,7 +29,7 @@ from fitness_agent.application.coach_agent import CoachAgent
 from fitness_agent.application.llm_client import LLMError
 from fitness_agent.application.text import describe_plan
 from fitness_agent.domain.models import KNOWN_REGIONS, Feedback
-from fitness_agent.infrastructure.ollama_model import DEFAULT_MODEL, NUM_CTX, build_chat_model
+from fitness_agent.infrastructure.ollama_model import NUM_CTX, build_chat_model
 from fitness_agent.infrastructure.prompts import AGENT_SYSTEM
 
 NUM_PREDICT = 512
@@ -50,15 +50,10 @@ class AgentRun:
 class LangChainCoachAgent(CoachAgent):
     """CoachAgent backed by a LangChain tool-calling agent on a local Ollama model."""
 
-    def __init__(self, context: AgentContext, model: str = DEFAULT_MODEL,
-                 num_ctx: int = NUM_CTX, chat_model=None) -> None:
-        """Create the agent.
-
-        chat_model can replace ChatOllama, e.g. with a stub in the tests.
-        """
+    def __init__(self, context: AgentContext, chat_model=None) -> None:
+        """Create the agent; chat_model can replace ChatOllama, e.g. with a stub in the tests."""
         self._context = context
-        self._chat = chat_model or build_chat_model(model, num_predict=NUM_PREDICT,
-                                                    num_ctx=num_ctx)
+        self._chat = chat_model or build_chat_model(num_predict=NUM_PREDICT, num_ctx=NUM_CTX)
 
     def interpret(self, text: str, session_ref: str) -> Feedback:
         """Read the user's free text and return the Feedback the agent submitted.

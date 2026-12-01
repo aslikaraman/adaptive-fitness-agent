@@ -1,19 +1,9 @@
-"""The thin command-line interface (interface layer, ARCHITECTURE.md "Layers").
+"""The thin command-line interface (interface layer).
 
-The CLI knows exactly three things:
-
-* start the session and show what it says (``CoachSession.start()``);
-* read one line and hand it, unchanged, to the session (``CoachSession.handle(line)``);
-* stop when the session says it is finished, or when the user presses Ctrl-D / Ctrl-C.
-
-Everything else is the State machine's business: the *current state* calls the application
-services (generate plan, submit feedback, undo last change) and decides what the user is
-asked next. So the interface layer holds no ``UserProfile``, no ``TrainingPlan`` and no
-rules - it only shows state and reads input. A new menu option is a new state in
-``application/states.py``, not a new branch here (ARCHITECTURE.md, "Where to put new code").
-
-The reader and the writer are injected, so the CLI can be driven by a script in the tests
-instead of a terminal.
+It starts the session, passes every line unchanged to ``CoachSession.handle()`` and shows the
+reply, until the session is finished or the user presses Ctrl-D / Ctrl-C. All rules and the
+conversation flow live in the State machine. The reader and the writer are injected, so the
+tests can drive the CLI without a terminal.
 """
 
 from collections.abc import Callable
@@ -21,7 +11,7 @@ from collections.abc import Callable
 from fitness_agent.application.session import CoachSession
 
 PROMPT = "> "
-WELCOME = "Adaptive Fitness Agent (Design Patterns UE, Group 07). Ctrl-D or Ctrl-C to quit."
+WELCOME = "Adaptive Fitness Agent (Design Patterns UE, Group 7). Ctrl-D or Ctrl-C to quit."
 GOODBYE = "Bye."
 
 
