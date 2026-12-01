@@ -94,3 +94,6 @@ git worktree add ../afa-baseline v0-baseline   # separate folder, main stays unt
 - [UML.md](UML.md) – class diagram of the main classes and the sequence from onboarding to the first plan
 - [METRICS.md](METRICS.md) – the evaluation metrics, baseline against the final version, and how to reproduce them
 - [RESOURCES.md](RESOURCES.md) – external libraries, models and other resources
+
+Each document is also available as a PDF with the same name (e.g. [PATTERNS.pdf](PATTERNS.pdf)), with
+the Mermaid diagrams rendered.
