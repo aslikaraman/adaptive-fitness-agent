@@ -3,8 +3,12 @@
 *Adaptive Fitness Agent · Design Patterns UE, TU Graz, WS 2026/27 · Group 7 (Aslı Karaman, B M Mohaiminul Islam Rahul)*
 
 The design patterns used in the application, why each one is used, and the patterns that were
-considered and rejected. Each pattern is described by Context, Problem, Forces, Solution,
-Consequences and Known uses, with a UML class diagram.
+considered and rejected. Each pattern is described by Name, Context, Problem, Forces, Solution,
+Consequences and Known uses. The static structure of each pattern is shown in its UML class
+diagram; the dynamic behaviour is shown in the sequence diagrams of [UML.md](UML.md) (onboarding
+to the first plan: State, Adapter, Factory Method, Strategy, Builder) and
+[FUNCTIONAL_FLOW.md](FUNCTIONAL_FLOW.md) §8 (a workout feedback: Pipes & Filters, Command,
+Memento).
 
 ## Governing rule
 
@@ -47,8 +51,8 @@ patterns.
 - **Consequences:** + swapping the LLM, the storage or the user interface touches one layer (the CLI
   and the web UI share all other layers); + every layer is tested alone. − a new field (e.g. in
   `Feedback`) passes through the domain, the agent tool and the user interface.
-- **Known uses:** network protocol stacks and operating systems; LangChain separates the model
-  integrations from the agent logic.
+- **Known uses:** the TCP/IP protocol stack; operating systems (kernel, system libraries,
+  applications); LangChain, which separates the model integrations from the agent logic.
 
 ```mermaid
 classDiagram
@@ -91,10 +95,11 @@ classDiagram
   `process(context)`. `AdaptationContext` is the data passed along the pipe; `AdaptationPipeline.run()`
   pushes it through the filters, whose default order is defined in one place. If a filter fails, no
   Command is executed and the plan stays unchanged.
-- **Consequences:** + a new rule is a new filter, testable alone; + the order is visible in one place.
-  − shared information (e.g. "no increase after pain") has to travel in the context; − the order of
+- **Consequences:** + a new rule is a new filter, testable alone; + the order is visible in one place,
+  and `SafetyFilter` runs first, so safety is decided before any increase. − shared information (e.g. "no increase after pain") has to travel in the context; − the order of
   the filters matters.
-- **Known uses:** Unix shell pipelines (`cat file | grep x | sort`); compiler passes.
+- **Known uses:** Unix shell pipelines (`cat file | grep x | sort`); the passes of a compiler
+  (lexer, parser, optimizer, code generator); LangChain's runnable chains (`prompt | model | parser`).
 
 ```mermaid
 classDiagram
@@ -136,7 +141,8 @@ classDiagram
   so the states make the transitions; `CoachSession` only stores and calls the current one.
 - **Consequences:** + a new phase is a new class; + both user interfaces get the same flow by passing
   text to `CoachSession.handle()`. − four extra classes for the flow.
-- **Known uses:** object-oriented state machines, e.g. the states of a TCP connection.
+- **Known uses:** a TCP connection (LISTEN, ESTABLISHED, CLOSE_WAIT, ...); the order states of an
+  online shop (placed, paid, shipped); multi-step forms and setup wizards.
 
 ```mermaid
 classDiagram
@@ -172,7 +178,9 @@ classDiagram
 - **Consequences:** + a new goal is one new class; + each goal is tested alone. − three classes
   instead of one function. A lookup table per goal would not be enough: the goals differ in
   behaviour, not only in numbers (endurance makes timed bouts longer, fat loss shortens rests).
-- **Known uses:** interchangeable sorting or compression algorithms; hybrid sorting such as TimSort.
+- **Known uses:** the `key` function of Python's `sorted()` and Java's `Comparator`; the
+  compression methods of Python's `zipfile` (stored, deflated, bzip2, lzma); hybrid sorting such as
+  TimSort, which switches between insertion sort and merge sort.
 
 ```mermaid
 classDiagram
@@ -210,8 +218,9 @@ classDiagram
     tables and may override the hooks `_week_two()`, `_week_three()` and `_deload()`.
 - **Consequences:** + a new Command cannot forget the Memento; + the shared steps exist once.
   − the subclasses depend on their base class.
-- **Known uses:** Python's `unittest.TestCase` (`setUp()`, the test, `tearDown()`); web frameworks
-  such as Flask.
+- **Known uses:** Python's `unittest.TestCase` (`setUp()`, the test, `tearDown()`); Python's
+  `threading.Thread` (`start()` calls the overridable `run()`); Flask's `MethodView`, whose
+  `dispatch_request()` calls the subclass's `get()` or `post()`.
 
 ```mermaid
 classDiagram
@@ -258,7 +267,9 @@ primitive operations, `after_answer()` is a hook with an empty default.
 - **Consequences:** + undo and the change history need no extra code in the filters; + filters only
   decide, Commands change. − more objects and one plan snapshot per change. The history is kept in
   memory only, so a stored snapshot cannot be altered outside the application.
-- **Known uses:** undo/redo in editors; job and command queues.
+- **Known uses:** undo/redo in text and image editors; task queues that store each job as an
+  object with its parameters (e.g. Celery tasks); database transactions that are rolled back to
+  their state before the change.
 
 ```mermaid
 classDiagram
@@ -299,7 +310,8 @@ classDiagram
 - **Consequences:** + a new provider is one new class; + all unit tests run without Ollama. − one
   extra interface and translation layer.
 - **Known uses:** LangChain's chat model integrations (`ChatOllama` and others) adapt each provider
-  to one chat model interface.
+  to one chat model interface; Python's database drivers (`sqlite3`, `psycopg`) adapt each
+  database to the DB-API interface; `io.TextIOWrapper` adapts a binary stream to a text stream.
 
 ```mermaid
 classDiagram
@@ -333,7 +345,9 @@ classDiagram
 - **Consequences:** + the plan service, the Builder and the adaptation never name a concrete
   Strategy; + a new goal is one class plus one line in the lookup. − it requires the
   `PlanningStrategy` interface.
-- **Known uses:** LangChain's `init_chat_model()` returns the chat model class for a provider name.
+- **Known uses:** LangChain's `init_chat_model()` returns the chat model class for a provider name;
+  Python's `pathlib.Path()` returns a `WindowsPath` or a `PosixPath` depending on the system; Java's
+  `Calendar.getInstance()` returns the calendar for the locale.
 
 ```mermaid
 classDiagram
@@ -367,7 +381,8 @@ classDiagram
   Builder, so there is no abstract Builder interface.
 - **Consequences:** + both creation paths share one validation; + finer control of construction.
   − construction is no longer a single constructor call.
-- **Known uses:** `StringBuilder` in Java and C#; HTTP request builders.
+- **Known uses:** `StringBuilder` in Java and C#; Java's `HttpRequest.newBuilder()`; SQLAlchemy's
+  query construction (`select(...).where(...).order_by(...)`).
 
 ```mermaid
 classDiagram
@@ -396,8 +411,8 @@ classDiagram
   the sums are small, so nothing is cached.
 - **Consequences:** + one call on a week reaches every exercise, so the volume rule is written once.
   − each call does hidden work on every exercise below it.
-- **Known uses:** file systems (directories and files); GUI widget trees, e.g. the nested rows and
-  columns of the Gradio page.
+- **Known uses:** file systems (directories and files); the HTML DOM (elements containing
+  elements); GUI widget trees, e.g. the nested rows and columns of the Gradio page.
 
 ```mermaid
 classDiagram
