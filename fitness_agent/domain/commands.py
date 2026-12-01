@@ -75,7 +75,7 @@ def _hold(plan: TrainingPlan, pattern: str | None, until_week: int) -> None:
 class AdjustVolumeCommand(PlanCommand):
     """Change sets, reps and/or load of one exercise in all its remaining occurrences."""
 
-    # A Command holds all parameters it needs as members (lecture slide "Command").
+    # a Command holds every parameter it needs as a member, so it can run and undo on its own
     def __init__(self, reason: str, exercise_id: str,  # pylint: disable=too-many-arguments,too-many-positional-arguments
                  sets_delta: int = 0, reps_delta: int = 0, factor: float = 1.0,
                  increase: bool = False, week: int = 0) -> None:
@@ -109,7 +109,7 @@ class AdjustVolumeCommand(PlanCommand):
 class SwapExerciseCommand(PlanCommand):
     """Replace one exercise by another in all its remaining occurrences, and hold the pattern."""
 
-    # A Command holds all parameters it needs as members (lecture slide "Command").
+    # a Command holds every parameter it needs as a member, so it can run and undo on its own
     def __init__(self, reason: str, old_id: str,  # pylint: disable=too-many-arguments,too-many-positional-arguments
                  new_id: str, load_type: str, reps: int, load: float, *,
                  hold_pattern: str | None = None, until_week: int = 0) -> None:

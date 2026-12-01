@@ -13,8 +13,10 @@ to a load increase, `test_no_pain_scenario_ever_raises_a_load`) and the **guardr
 
 import pytest
 
-from fitness_agent.application.adaptation import NO_PLAN, AdaptationService
+from fitness_agent.application.adaptation import NO_PLAN, NOTHING_TO_UNDO, AdaptationService
+from fitness_agent.application.onboarding import OnboardingService
 from fitness_agent.application.planning import PlanService
+from fitness_agent.application.session import CoachSession
 from fitness_agent.domain.adaptation import (AdaptationFilter, AdaptationPipeline, LoadFilter,
                                              SafetyFilter, ScheduleFilter)
 from fitness_agent.domain.models import Feedback, UserProfile
@@ -295,6 +297,20 @@ def test_a_missed_session_is_moved_and_the_rest_day_is_kept():
     assert any("moved to day 4" in message for message in messages)
 
 
+def test_several_missed_sessions_never_land_on_the_same_day():
+    """Three missed sessions of a 4-day week (days 1, 2, 4; logged day 5): one moves to day 6,
+    one to day 7, the third has no free day left and is dropped - never two on one day."""
+    four_days = STRENGTH.model_copy(update={"days_per_week": 4})
+    plan = plan_for(four_days)
+    service, storage = adaptation(four_days, plan)
+    messages = cycle(service, storage, feedback("w1d5", rpe=6, missed_sessions=3))
+    week = plan.weeks[0]
+    days = [session.day_of_week for session in week.sessions if session.status != "dropped"]
+    assert len(days) == len(set(days))
+    assert sorted(days) == [5, 6, 7]
+    assert any("dropped" in message for message in messages)
+
+
 def test_a_missed_session_without_a_free_day_is_dropped_and_blocks_the_increase():
     """No free day left: the session is dropped and the load is not raised, even at RPE 3."""
     plan = plan_for(FULL_WEEK)
@@ -397,6 +413,29 @@ def test_no_pain_scenario_ever_raises_a_load(region):
     for key in before:
         if key in after:
             assert after[key][2] <= before[key][2] and after[key][1] <= before[key][1]
+
+
+def test_undo_after_a_new_plan_never_brings_the_old_plan_back():
+    """"New plan" clears the history: undo then has nothing to undo, the new plan stays."""
+    storage = InMemoryStorage()
+    llm = FakeLLMClient(profile=STRENGTH, failures=0)
+    service = AdaptationService(storage, JsonCatalogLoader())
+    session = CoachSession(OnboardingService(llm, storage),
+                           PlanService(FakeLLMClient(failures=99), JsonCatalogLoader(), storage,
+                                       StrategyFactory()),
+                           storage, service)
+    session.start()
+    for answer in ("30", "intermediate", "strength", "3", "barbell", "no", "yes"):
+        session.handle(answer)
+    cycle(service, storage, feedback("w1d1", rpe=3))           # a change on the old plan
+    assert service.history()
+    session.handle("2")                                        # New plan
+    for answer in ("30", "intermediate", "strength", "3", "barbell", "no", "yes"):
+        session.handle(answer)
+    new_plan = snapshot(storage.load_plan())
+    assert not service.history()
+    assert NOTHING_TO_UNDO in session.handle("3")
+    assert snapshot(storage.load_plan()) == new_plan
 
 
 def test_without_a_plan_the_service_says_so():

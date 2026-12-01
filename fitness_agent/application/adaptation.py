@@ -77,6 +77,10 @@ class AdaptationService:
         """One line per feedback cycle, oldest first: the rules that fired."""
         return ["; ".join(c.reason for c in commands) for _, commands in self._history]
 
+    def clear_history(self) -> None:
+        """Forget the changes of the old plan, so undo never brings it back over a new one."""
+        self._history.clear()
+
     def _previous(self, feedback: Feedback) -> Feedback | None:
         """The last saved Feedback before this one (the state saves this one first)."""
         saved = self._storage.load_feedbacks()

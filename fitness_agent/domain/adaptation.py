@@ -332,8 +332,11 @@ class ScheduleFilter(AdaptationFilter):
         week, logged_day = context.week, context.session.day_of_week
         skipped = [session for session in week.sessions
                    if session.status == "planned" and session.day_of_week < logged_day]
+        taken = {session.day_of_week for session in week.sessions}
         for session in skipped[-missed:]:
-            free_day = self._free_day(week, logged_day)
+            free_day = self._free_day(taken, logged_day)
+            if free_day is not None:
+                taken.add(free_day)  # the next moved session needs another day
             if free_day is None:
                 context.commands.append(RescheduleCommand(
                     "no free day left this week", week.number, session.day_of_week,
@@ -350,11 +353,10 @@ class ScheduleFilter(AdaptationFilter):
         return context
 
     @staticmethod
-    def _free_day(week: Week, after_day: int) -> int | None:
-        """The next free day of the week, if one can be added without losing the rest day."""
-        used = {session.day_of_week for session in week.sessions}
+    def _free_day(taken: set[int], after_day: int) -> int | None:
+        """The next free day after after_day, if one can be used without losing the rest day."""
         for day in range(after_day + 1, 8):
-            if day not in used and len(used) + 1 <= MAX_SESSIONS_PER_WEEK:
+            if day not in taken and len(taken) + 1 <= MAX_SESSIONS_PER_WEEK:
                 return day
         return None
 

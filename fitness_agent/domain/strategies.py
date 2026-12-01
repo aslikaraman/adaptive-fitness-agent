@@ -411,11 +411,10 @@ class FatLossStrategy(SplitStrategy):
 
 
 class StrategyFactory:
-    """Factory Method (lecture: "some means - method or own class - to create the actual
-    object somewhere else"): returns the Strategy for the profile's goal.
+    """Factory Method: returns the Strategy for the profile's goal.
 
     It is the one place that knows which concrete Strategy belongs to which goal, so a new
-    goal is a new Strategy class plus one line here (PATTERNS.md: "Factory Method").
+    goal is a new Strategy class plus one line here.
     """
 
     STRATEGIES: dict[str, type[SplitStrategy]] = {

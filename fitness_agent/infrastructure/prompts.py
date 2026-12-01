@@ -41,8 +41,9 @@ def profile_messages(answers: str, previous_error: str | None = None) -> Message
         "- fitness_level: beginner, intermediate or advanced\n"
         "- equipment: only from bodyweight, dumbbells, barbell, kettlebell, bands, pullup_bar, "
         "machines\n"
-        "- injuries: region from knee, shoulder, lower_back, wrist, ankle, neck, hip; "
-        "anything else goes to injury_notes\n\n"
+        "- injuries: region from knee, shoulder, lower_back, wrist, ankle, neck, hip, only if "
+        "the user names that body part; any other body part (e.g. an elbow) goes to "
+        "injury_notes and is never mapped to a nearby region\n\n"
         f"Answers:\n{answers}",
         previous_error,
     )

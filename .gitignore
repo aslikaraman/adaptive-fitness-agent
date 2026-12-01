@@ -24,6 +24,9 @@ htmlcov/
 # Local user data created by the app
 data/
 
+# The baseline, downloaded for the metrics (README: "Baseline")
+afa-baseline/
+
 # Editor and OS files
 .vscode/
 .idea/

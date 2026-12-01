@@ -1,4 +1,4 @@
-# Adaptive Fitness Agent — Functional Flow
+# Functional Flow
 
 *Adaptive Fitness Agent · Design Patterns UE, TU Graz, WS 2026/27 · Group 7 (Aslı Karaman, B M Mohaiminul Islam Rahul)*
 
@@ -105,10 +105,10 @@ HistoryEntry
   AdaptationService as a (plan, commands) pair
 ```
 
-**Exercise catalog:** `resources/exercise_catalog.json`, a hand-checked file (first drafted with AI
-help, every entry reviewed by us) with about 40–60 exercises covering every movement pattern, every equipment option and all three levels,
-so every profile has a non-empty allowed pool (checked by a unit test). Every entry has all `Exercise`
-fields above. `JsonCatalogLoader` loads the file; the domain only receives the list of `Exercise` objects.
+**Exercise catalog:** `resources/exercise_catalog.json`, a hand-checked file (drafted with AI help,
+every entry reviewed) with about 40–60 exercises. It covers every movement pattern, every equipment
+option and all three levels, so every profile has a non-empty allowed pool (checked by a unit test).
+Every entry has all `Exercise` fields above. `JsonCatalogLoader` loads the file; the domain only receives the list of `Exercise` objects.
 
 **Change rule:** a `TrainingPlan` is only changed by a **Command**. Each Command stores a `PlanMemento`
 in `execute()` before changing anything and restores it in `undo()`. Because `held_patterns` and
@@ -122,8 +122,8 @@ in `execute()` before changing anything and restores it in `undo()`. Because `he
 **Trigger:** first start (no saved plan), or the user chooses "New plan" (CLI: `2`).
 **State:** `OnboardingState`.
 
-1. `OnboardingState` asks for six inputs (the CLI shows the questions): **age**, **fitness level**, **goal**, **available days/week**,
-   **available equipment**, **injuries/limitations**. A bare "yes" to the injury question gets one
+1. `OnboardingState` asks for six inputs: **age**, **fitness level**, **goal**, **available
+   days/week**, **available equipment**, **injuries/limitations**. A bare "yes" to the injury question gets one
    follow-up question (which body part, what happens), so the injury can be matched to a region.
    Before the LLM reads anything, the answers are shown as a numbered list: "yes" goes on, a
    number asks that question again. A wrong answer therefore never starts the slow plan generation.
@@ -187,13 +187,14 @@ is safe, leaves the pattern out and fills the session with other allowed exercis
    What remains is the **allowed pool**. The LLM only ever sees this pool.
 
 4. **LLM draft.** `LLMClient.generate_plan()` (OllamaAdapter → `qwen3`, `with_structured_output`,
-   temperature 0) gets the profile, the skeleton written as prompt constraints (text) and the allowed pool. The model returns a Pydantic
-   `PlanDraft` for **week 1**: per session the chosen exercise ids. The Strategy sets the days and their focus,
-   sets, reps, load and rest from the skeleton, so the LLM never decides training numbers. The plan covers **4 weeks**:
-   the Strategy copies week 1 to weeks 2–4 and applies its progression rule (e.g. strength: +1 rep in
-   week 2, +1 rep or more load in week 3, a deload in week 4).
-   This keeps the LLM output small (better validity with a local model) and the progression deterministic.
-   After week 4 the user is offered a new plan (F2 again with the same profile).
+   temperature 0) gets the profile, the skeleton written as prompt constraints (text) and the
+   allowed pool. The model returns a Pydantic `PlanDraft` for **week 1**: per session the chosen
+   exercise ids. The Strategy sets the days and their focus, sets, reps, load and rest from the
+   skeleton, so the LLM never decides training numbers. The plan covers **4 weeks**: the Strategy
+   copies week 1 to weeks 2–4 and applies its progression rule (e.g. strength: +1 rep in week 2,
+   +1 rep or more load in week 3, a deload in week 4). This keeps the LLM output small (better
+   validity with a local model) and the progression deterministic. When every session is done, the
+   coach offers "New plan", which starts F1 again.
 
 5. **Step-wise construction + validation gate (Builder, always runs).** The `TrainingPlan` Composite is
    never created in one go. It is assembled step by step through `TrainingPlanBuilder`:
@@ -229,8 +230,8 @@ in the web UI's plan panel (one tab per week).
 **Trigger:** the user finishes (or skips) a session and chooses "Give feedback" (CLI: `1`, web UI: "Log a workout").
 **State:** `FeedbackState`.
 
-1. The user first picks which planned session they did (up to 7 next planned sessions are offered,
-   one per line, e.g. "1) Week 1 · Mon · Push").
+1. The user first picks which planned session they did (every remaining planned session of the
+   plan is offered, one per line, e.g. "1) Week 1 · Mon · Push").
    Then they can describe the session in free text (e.g. "squats were brutal and my knee hurt, skipped
    Thursday"). The **LangChain agent** reads it and calls the `submit_feedback` tool with structured
    arguments. Its other tools are `get_profile`, `get_current_plan` and `undo_last_change`; no tool
@@ -289,7 +290,7 @@ Rows are checked from top to bottom; the first match wins. `previous_feedback` i
 
 | # | Signal | Classification |
 |---|---|---|
-| 1 | `pain = true` | **SAFETY** (already handled by `SafetyFilter`; `LoadFilter` does nothing) |
+| 1 | `pain = true` | handled by `SafetyFilter` (rule 1); `LoadFilter` does nothing |
 | 2 | `rpe ≥ 9`, or `rpe ≥ 8` and `previous_feedback.rpe ≥ 8` | **TOO_HARD_SEVERE** |
 | 3 | `rpe = 8` | **TOO_HARD** |
 | 4 | `all_sets_done = false` and `rpe = 7` | **TOO_HARD** |
@@ -314,8 +315,8 @@ top of it.
 | `bw` | **+1 rep per set** up to the top of the rep range; at the top: **+1 set** | **−2 reps per set** (minimum 1 rep) |
 | `time` | **+10 %** duration, rounded to 5 s | **−10 %**, rounded to 5 s |
 
-If a kg increase rounds to 0 kg or would break the +10 % guardrail (§6.4), the step becomes **+1 rep per
-set** instead (within the rep range; at the top of the range: no change).
+If a kg increase is too small to change the load after rounding, the step becomes **+1 rep per set**
+instead (within the rep range; at the top of the range: no change).
 
 | Precedence | Condition | Action |
 |---|---|---|
@@ -325,7 +326,7 @@ set** instead (within the rep range; at the top of the range: no change).
 | **4** | ON_TARGET | **No change.** The built-in weekly progression continues. |
 | **5** | TOO_EASY | Every exercise of the session +1 load step, unless an increase is forbidden (§6.4). An exercise with no later session in the plan has nothing to raise; the coach says so. |
 | **6** | INCOMPLETE_LOW | **No change.** The coach shows the hint: "Plan unchanged. If time is the problem, choose 'New plan' and give fewer days per week." |
-| **–** | `missed_sessions = n > 0` (`ScheduleFilter`) | The missed sessions are the latest *n* planned sessions of the current week before the logged session. Each is moved (`RescheduleCommand`) to the next free day of the same week after the logged session, if the week still keeps at least one rest day. If no such day exists, the session gets status `dropped` and `no_increase = true` for this cycle. |
+| **–** | `missed_sessions = n > 0` (`ScheduleFilter`) | The missed sessions are the latest *n* planned sessions of the current week before the logged session. Each is moved (`RescheduleCommand`) to the next free day of the same week after the logged session, if the week still keeps at least one rest day; two moved sessions never share a day. If no such day exists, the session gets status `dropped` and `no_increase = true` for this cycle. |
 
 Only **one** load rule (1–6) is applied per cycle, and rule 1 always wins.
 
@@ -363,7 +364,8 @@ Always:
    injuries."*
 5. **Undo:** the user can choose "Undo last change" (or ask the agent, which calls `undo_last_change`).
    This undoes the **last `HistoryEntry`**: its Commands call `undo()` in reverse order, so the plan is
-   exactly as it was before that feedback cycle. Calling undo again goes one more cycle back.
+   exactly as it was before that feedback cycle. Calling undo again goes one more cycle back. A new
+   plan starts with an empty history, so undo never brings an old plan back.
 
 ---
 
@@ -477,9 +479,10 @@ services.
 | `OnboardingService.extract(answers)` | F1 | Read the profile from the free-text answers (retry rule) |
 | `OnboardingService.save(profile)` | F1 | Save the `UserProfile` |
 | `PlanService.generate(profile)` | F2 | Create, explain and save the `TrainingPlan` (retry rule, fallback) |
-| adaptation service: `adapt(feedback)` | F4 | Adapt the plan; return the lines to show |
-| adaptation service: `undo_last_change()` | F4 | Undo the last `HistoryEntry` |
-| adaptation service: `history()` | – | List of executed changes and the rules that fired |
+| `AdaptationService.adapt(feedback)` | F4 | Adapt the plan; return the lines to show |
+| `AdaptationService.undo_last_change()` | F4 | Undo the last `HistoryEntry` |
+| `AdaptationService.history()` | F4 | The executed changes, one line per feedback cycle |
+| `AdaptationService.clear_history()` | F1 | Forget the old plan's changes when a new plan is made |
 
 ---
 
@@ -501,7 +504,7 @@ services.
 
 ---
 
-## 12. Test hooks for our own metrics
+## 12. Own metrics and scenario tests
 
 **LLM structured-output validity rate** (F2, §4.5): for N test profiles, the share of LLM drafts that pass
 the Builder gate (schema + constraint compliance) **on the first attempt**. We also report the share that

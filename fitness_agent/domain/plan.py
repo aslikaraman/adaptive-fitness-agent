@@ -1,8 +1,7 @@
 """The TrainingPlan Composite and its Memento.
 
 TrainingPlan -> Week -> Session -> PlannedExercise. PlanComponent is the
-common interface of all granularities (the lecture's Component): Week and
-Session are composites that forward total_sets() to their children, and
+common interface of all levels (the Component): Week and Session are composites that forward total_sets() to their children, and
 PlannedExercise is the leaf that answers it directly. So one call on a week
 reaches every exercise (the Builder's volume check and the adaptation
 guardrails use it). The TrainingPlan holds the weeks and is the Memento's

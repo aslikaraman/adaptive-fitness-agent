@@ -2,8 +2,8 @@
 
 *Adaptive Fitness Agent · Design Patterns UE, TU Graz, WS 2026/27 · Group 7 (Aslı Karaman, B M Mohaiminul Islam Rahul)*
 
-The five evaluation metrics of the course and our two own metrics, measured on the naive
-baseline (git tag `v0-baseline`, one file `coach.py`) and on the final version (`main`).
+Five evaluation metrics (scalability, cohesion, coupling, testability, documentation) and two
+metrics of our own, measured on the naive baseline (git tag `v0-baseline`, one file `coach.py`) and on the final version (`main`).
 Measured on 2026-12-01. Every number can be reproduced with the commands under each section.
 
 **What is compared:** both versions share the same core: the same onboarding questions, the same
@@ -22,8 +22,8 @@ size numbers below, but not of the behaviour that is compared.
 | **Cohesion:** average complexity per function | F (69.2) | A (2.8) |
 | **Coupling:** broken layer rules | not applicable (one module) | 0 of 2 contracts broken, 0 upward imports |
 | **Coupling:** where LangChain is used | inside the one class | 3 infrastructure modules only |
-| **Testability:** tests / coverage | 0 / 0 % | 519 tests / 97 % |
-| **Testability:** tests without a real model | – | 515 of 519 (99.2 %) |
+| **Testability:** tests / coverage | 0 / 0 % | 522 tests / 97 % |
+| **Testability:** tests without a real model | – | 518 of 522 (99.2 %) |
 | **Documentation:** patterns with a file/class reference | – | 11 of 11 |
 | **Documentation:** patterns with a UML snippet | – | 11 of 11 |
 | **Documentation:** docstring coverage (supporting) | 0 % | 100 % |
@@ -34,7 +34,8 @@ size numbers below, but not of the behaviour that is compared.
 
 **Experiment:** we added a fourth goal ("mobility") and a new adaptation rule ("no increase in the
 deload week") to a copy of each version and counted what had to change. The final version's
-changes were tested (517 tests passed, two of them new); the copy was then discarded.
+changes were tested (the full test suite passed, including two new tests); the copy was then
+discarded.
 
 | | Final: files added | Final: files modified | Baseline |
 |---|---|---|---|
@@ -98,24 +99,23 @@ domain 8, infrastructure → application 7, interface → domain 4, interface �
 
 | | Baseline | Final |
 |---|---|---|
-| Tests | 0 | 519 (151 test functions, many parametrized) |
-| Coverage | 0 % | 97 % (domain 95.9 %, application 97.7 %, infrastructure 98.3 %, interface 97.1 %) |
-| Tests without a real model | – | 515 of 519 (99.2 %); 4 integration tests use qwen3 (`pytest -m ollama`) |
+| Tests | 0 | 522 (154 test functions, many parametrized) |
+| Coverage | 0 % | 97 % (domain 95.9 %, application 97.9 %, infrastructure 98.3 %, interface 97.1 %) |
+| Tests without a real model | – | 518 of 522 (99.2 %); 4 integration tests use qwen3 (`pytest -m ollama`) |
 | Test doubles | – | one per interface: `FakeLLMClient`, `InMemoryStorage`, `ListCatalogLoader`, `FakeAgent`, `FakeStrategy` |
 
 To run a single rule of the baseline, the safety-rate script had to stub the model, script every
-`input()` call and give each run its own data folder: the "a small behaviour requires a large
-environment" smell of the Refactoring lecture, measured.
+`input()` call and give each run its own data folder: a small behaviour needs a large test
+environment.
 
 ```bash
-pytest --cov          # 515 tests without a model
+pytest --cov          # 518 tests without a model
 pytest -m ollama      # the 4 integration tests (Ollama must be running)
 ```
 
 ## Documentation
 
-As the course defines it: how clearly each pattern can be communicated through UML class and
-sequence diagrams.
+How clearly each pattern can be communicated through UML class and sequence diagrams.
 
 - Patterns in PATTERNS.md with a file and class reference: **11 of 11**.
 - Patterns with a UML snippet: **11 of 11** (a class diagram per pattern in PATTERNS.md; Command
@@ -123,7 +123,7 @@ sequence diagrams.
   sequence diagram from onboarding to the first plan; FUNCTIONAL_FLOW.md §8 has the sequence of a
   workout feedback.
 - Diagrams against the code: all 37 inheritance arrows of the class diagrams match the code
-  (checked automatically; one wrong arrow was found and fixed while drawing).
+  (checked automatically).
 - Class diagram against the code: pyreverse finds 57 classes and 29 inheritance or association
   relations in the final version (`pyreverse -o puml -p fitness_agent fitness_agent`). It draws no
   arrows for Pydantic list fields, so the Composite containment is checked against the attribute
@@ -142,11 +142,12 @@ version, with the model switched off so that the rules alone decide.
 
 **Reading:** both versions are safe, because the baseline was written with the same rules on
 purpose. The metric shows that the refactoring kept this safety property; it is not an
-improvement. (A safety bug found later, an injury written only as a note, is in onboarding, not
-in this grid, and is fixed and tested in the final version.)
+improvement. An injury named only in a free-text note is handled in onboarding, outside this
+grid: the note becomes an injury of the region it names.
 
 ```bash
-python -m metrics.safety_rate <folder with the baseline's coach.py>
+git clone --branch v0-baseline https://github.com/aslikaraman/adaptive-fitness-agent.git afa-baseline
+python -m metrics.safety_rate afa-baseline      # the folder that holds the baseline's coach.py
 ```
 
 ## Own metric 2: LLM structured-output validity rate

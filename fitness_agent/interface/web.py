@@ -6,8 +6,8 @@ display it only reads the session's plan, profile, current state and undo histor
 buttons send the same "1", "2", "3", "q" as the typed menu.
 
 A message appears at once with a "Coach is thinking" bubble; the reply replaces it in a second
-step, and the input is locked meanwhile. So the user always sees that the slow LLM step is
-running (GUI lecture: "I clicked and nothing happened").
+step, and the input is locked meanwhile, so the user always sees that the slow LLM step is
+running.
 
 Run with:  python -m fitness_agent.interface.web   (then open http://localhost:7860)
 """

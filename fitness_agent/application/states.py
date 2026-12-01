@@ -246,6 +246,7 @@ class OnboardingState(AskingState):
         session.profile = profile
         session.say("Creating your plan. This can take a minute.")
         session.plan = session.planner.generate(profile)
+        session.adaptation.clear_history()  # the changes of the old plan cannot be undone now
         return PlanReviewState()
 
 
@@ -290,9 +291,9 @@ class FeedbackState(AskingState):
         self._choices: list[tuple[int, Any]] = []
 
     def prepare(self, session: CoachSession) -> CoachState | None:
-        """Offer the next planned sessions; if none is left, go back to the plan."""
+        """Offer every remaining planned session; if none is left, go back to the plan."""
         self._choices = [(week.number, s) for week in session.plan.weeks
-                         for s in week.sessions if s.status == "planned"][:7]
+                         for s in week.sessions if s.status == "planned"]
         if not self._choices:
             session.say("All sessions are done. Choose 'New plan' (2) to start a new plan.")
             return PlanReviewState()

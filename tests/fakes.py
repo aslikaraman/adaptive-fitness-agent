@@ -1,4 +1,4 @@
-"""Test doubles shared by both halves of the project."""
+"""Test doubles for the application interfaces, so the tests run without Ollama."""
 
 from fitness_agent.application.catalog_loader import CatalogLoader
 from fitness_agent.application.coach_agent import CoachAgent

@@ -69,6 +69,10 @@ class FakeAdaptation:
         """One entry per adapted feedback."""
         return self.adapted
 
+    def clear_history(self):
+        """Forget the adapted feedback (a new plan was made)."""
+        self.adapted.clear()
+
 
 def make_session(storage=None, onboarding=None, agent=None):
     """A CoachSession with fakes; the returned list holds every adapted feedback."""
@@ -318,6 +322,18 @@ def test_undo_from_the_menu_shows_the_result_and_the_plan():
     output = session.handle("3")
     assert "Undone: test change" in output and "Week 1" in output
     assert session.adaptation.undos == 1 and isinstance(session.state, PlanReviewState)
+
+
+def test_the_session_choice_offers_every_remaining_session_but_not_the_done_ones():
+    """A 6-day plan has 24 sessions: all planned ones are offered, a done one is not."""
+    plan = TrainingPlan(weeks=[Week(number=n, sessions=[
+        Session(day_of_week=d, focus="full body") for d in range(1, 7)]) for n in range(1, 5)])
+    plan.weeks[0].sessions[0].status = "done"
+    session, _ = make_session(InMemoryStorage(PROFILE, plan))
+    session.start()
+    choices = session.handle("1")
+    assert "23) Week 4 · Sat · Full body" in choices and "24)" not in choices
+    assert "1) Week 1 · Tue · Full body" in choices
 
 
 def test_the_session_choice_lists_one_day_per_line_with_weekday_and_focus():

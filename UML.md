@@ -8,8 +8,8 @@ workout feedback is in [FUNCTIONAL_FLOW.md](FUNCTIONAL_FLOW.md) §8.
 
 ## Class diagram: the main classes
 
-Interfaces are abstract base classes (`<<abstract>>`). The layer of each class is given in its
-name's group; dependencies only point to the same or a lower layer.
+Interfaces are abstract base classes (`<<abstract>>`). Each class is drawn inside its layer;
+dependencies only point to the same or a lower layer.
 
 ```mermaid
 classDiagram
