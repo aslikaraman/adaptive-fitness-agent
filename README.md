@@ -90,10 +90,10 @@ Git prints a note about a "detached HEAD"; that is expected when a tag is downlo
 
 ## Project documents
 
-- [PATTERNS.md](PATTERNS.md) – the patterns we use, why, and the patterns we rejected
+- [PATTERNS.md](PATTERNS.md) – the patterns used, the reasons for each, and the rejected patterns
 - [ARCHITECTURE.md](ARCHITECTURE.md) – the four layers, the dependency rule and how it is checked
 - [FUNCTIONAL_FLOW.md](FUNCTIONAL_FLOW.md) – what the system does, step by step (onboarding → plan → feedback → adaptation)
-- [ai-usage-card.pdf](ai-usage-card.pdf) – AI Usage Card (ai-cards.org format): how we used AI in the project
+- [ai-usage-card.pdf](ai-usage-card.pdf) – AI Usage Card (ai-cards.org format): how AI was used in the project
 - [UML.md](UML.md) – class diagram of the main classes and the sequence from onboarding to the first plan
 - [METRICS.md](METRICS.md) – the evaluation metrics, baseline against the final version, and how to reproduce them
 - [RESOURCES.md](RESOURCES.md) – external libraries, models and other resources

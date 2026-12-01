@@ -328,8 +328,8 @@ classDiagram
 - **Forces:** the callers only need the common interface; the class cannot be chosen when the code
   is written; the decision belongs in one place.
 - **Solution:** `StrategyFactory.create(profile)` returns a `PlanningStrategy` from a lookup of
-  `goal` to class. The Strategies are stateless, so the factory needs no parameters; there is one
-  product family, so one concrete factory. Only the factory and the tests name a concrete Strategy.
+  `goal` to class. The Strategies are stateless, so they are created without constructor
+  arguments; there is one product family, so one concrete factory. Only the factory and the tests name a concrete Strategy.
 - **Consequences:** + the plan service, the Builder and the adaptation never name a concrete
   Strategy; + a new goal is one class plus one line in the lookup. − it requires the
   `PlanningStrategy` interface.

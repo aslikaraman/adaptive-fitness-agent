@@ -335,22 +335,24 @@ class ScheduleFilter(AdaptationFilter):
         taken = {session.day_of_week for session in week.sessions}
         for session in skipped[-missed:]:
             free_day = self._free_day(taken, logged_day)
-            if free_day is not None:
-                taken.add(free_day)  # the next moved session needs another day
             if free_day is None:
-                context.commands.append(RescheduleCommand(
-                    "no free day left this week", week.number, session.day_of_week,
-                    status="dropped"))
-                context.no_increase = True
-                context.say(f"The session of day {session.day_of_week} is dropped: the week "
-                            "has no free day left for it.")
+                self._drop(context, week.number, session.day_of_week)
             else:
+                taken.add(free_day)  # the next moved session needs another day
                 context.commands.append(RescheduleCommand(
                     "missed session moved", week.number, session.day_of_week,
                     new_day=free_day, status="planned"))
                 context.say(f"The missed session of day {session.day_of_week} is moved to "
                             f"day {free_day}.")
         return context
+
+    @staticmethod
+    def _drop(context: AdaptationContext, week: int, day: int) -> None:
+        """No free day left: the session is dropped and nothing may increase this cycle."""
+        context.commands.append(RescheduleCommand("no free day left this week", week, day,
+                                                  status="dropped"))
+        context.no_increase = True
+        context.say(f"The session of day {day} is dropped: the week has no free day left for it.")
 
     @staticmethod
     def _free_day(taken: set[int], after_day: int) -> int | None:

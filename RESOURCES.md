@@ -34,7 +34,7 @@ All libraries, models, tools and other resources used in this project.
 | [pydeps](https://github.com/thebjorn/pydeps) | 3.0.9 | BSD-2-Clause | Import graph |
 | [interrogate](https://github.com/econchick/interrogate) | 1.7.0 | MIT | Docstring coverage |
 
-The development tools are only run on our code; they are not part of the application.
+The development tools are used for testing and measuring; they are not part of the application.
 
 ## Models and runtime
 

@@ -3,7 +3,8 @@
 *Adaptive Fitness Agent · Design Patterns UE, TU Graz, WS 2026/27 · Group 7 (Aslı Karaman, B M Mohaiminul Islam Rahul)*
 
 Five evaluation metrics (scalability, cohesion, coupling, testability, documentation) and two
-metrics of our own, measured on the naive baseline (git tag `v0-baseline`, one file `coach.py`) and on the final version (`main`).
+metrics of our own, measured on the naive baseline (git tag `v0-baseline`, one file `coach.py`)
+and on the final version (`main`).
 Measured on 2026-12-01. Every number can be reproduced with the commands under each section.
 
 **What is compared:** both versions share the same core: the same onboarding questions, the same
@@ -44,7 +45,7 @@ discarded.
 
 **Reading:** in the final version the new behaviour lives in new classes, and the existing classes
 only get registrations and texts; in the baseline every change edits the one method that holds
-all behaviour. The four one-line edits for a goal show the limit of our Open/Closed design: the
+all behaviour. The four one-line edits for a goal show the limit of the Open/Closed design: the
 list of goals is data that several layers read (the model, the questions, the prompt).
 
 **Finding during the experiment:** a new filter cannot be added to the default filter list in
@@ -61,9 +62,9 @@ Measured with `cohesion` (share of instance attributes each method uses) and `ra
 | Classes | 1 (`FitnessCoach`) | 57 |
 | Cyclomatic complexity, average | F (69.2) | A (2.8) |
 | Cyclomatic complexity, maximum | F (270), `FitnessCoach.run()` | C (19), `UserProfile`'s input validator |
-| Blocks (classes, functions) above B | 2 of 5 | 2 of 288 |
-| Maintainability index | C (0.0) | all 29 modules A (lowest 20.9) |
-| Class cohesion (`cohesion`) | 78 % for the one class | 65.8 % average, 66.7 % median, over the 33 classes with instance state; 12 of them 100 % |
+| Blocks (classes, functions) above B | 2 of 5 | 2 of 290 |
+| Maintainability index | C (0.0) | all 29 modules A (lowest 20.8) |
+| Class cohesion (`cohesion`) | 78 % for the one class | 65.7 % average, 66.7 % median, over the 33 classes with instance state; 12 of them 100 % |
 
 **Reading the cohesion number:** the baseline's 78 % looks good but only because one 600-line
 method touches all eight attributes; the tool rewards a God Object here. The cyclomatic complexity
