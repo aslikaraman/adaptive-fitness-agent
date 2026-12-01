@@ -90,7 +90,7 @@ git worktree add ../afa-baseline v0-baseline   # separate folder, main stays unt
 - [PATTERNS.md](PATTERNS.md) – the patterns we use, why, and the patterns we rejected
 - [ARCHITECTURE.md](ARCHITECTURE.md) – the four layers, the dependency rule and how it is checked
 - [FUNCTIONAL_FLOW.md](FUNCTIONAL_FLOW.md) – what the system does, step by step (onboarding → plan → feedback → adaptation)
-- [AI_USAGE.md](AI_USAGE.md) – AI Usage Cards: every AI tool use, one card per working session
+- [ai-usage-card.pdf](ai-usage-card.pdf) – AI Usage Card (ai-cards.org format): how we used AI in the project
 - [UML.md](UML.md) – class diagram of the main classes and the sequence from onboarding to the first plan
 - [METRICS.md](METRICS.md) – the evaluation metrics, baseline against the final version, and how to reproduce them
 - [RESOURCES.md](RESOURCES.md) – external libraries, models and other resources

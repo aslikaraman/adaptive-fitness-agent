@@ -47,14 +47,14 @@ The development tools are only run on our code; they are not part of the applica
 | Resource | License | Used for |
 |---|---|---|
 | [Inter](https://fonts.google.com/specimen/Inter) font, loaded from Google Fonts | SIL Open Font License 1.1 | Text of the web UI |
-| Coach, user and button icons (`fitness_agent/interface/assets/*.svg`) | Own work (drawn with AI help, see [AI_USAGE.md](AI_USAGE.md)) | Chat avatars and quick-reply buttons |
+| Coach, user and button icons (`fitness_agent/interface/assets/*.svg`) | Own work (drawn with AI help, see [ai-usage-card.pdf](ai-usage-card.pdf)) | Chat avatars and quick-reply buttons |
 
 ## Other tools
 
 | Tool | Used for |
 |---|---|
 | [Mermaid](https://mermaid.js.org) (MIT, rendered by GitHub) | All diagrams, including the UML class and sequence diagrams (UML.md, PATTERNS.md) |
-| Claude Code (Anthropic), Arena.ai Agent Mode | AI assistance, see [AI_USAGE.md](AI_USAGE.md) |
+| Claude Code (Anthropic), Arena.ai Agent Mode | AI assistance, see [ai-usage-card.pdf](ai-usage-card.pdf) |
 
 ## Images and visualizations in the slides
 
