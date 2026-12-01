@@ -33,6 +33,8 @@ installation; otherwise run `ollama serve`). Check with `ollama list`.
 
 ## Running
 
+Run the commands from the project folder, with the virtual environment active:
+
 ```bash
 python -m fitness_agent.interface.main     # terminal (CLI)
 python -m fitness_agent.interface.web      # web chat UI, then open http://localhost:7860

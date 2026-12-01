@@ -22,7 +22,7 @@ size numbers below, but not of the behaviour that is compared.
 | **Cohesion:** classes / max. cyclomatic complexity | 1 class / F (270) | 57 classes / C (19) |
 | **Cohesion:** average complexity per function | F (69.2) | A (2.8) |
 | **Coupling:** broken layer rules | not applicable (one module) | 0 of 2 contracts broken, 0 upward imports |
-| **Coupling:** where LangChain is used | inside the one class | 3 infrastructure modules only |
+| **Coupling:** where LangChain is used | inside the one class | 2 infrastructure modules import it (`ollama_model.py`, `coach_agent_langchain.py`) |
 | **Testability:** tests / coverage | 0 / 0 % | 522 tests / 97 % |
 | **Testability:** tests without a real model | – | 518 of 522 (99.2 %) |
 | **Documentation:** patterns with a file/class reference | – | 11 of 11 |
@@ -90,7 +90,7 @@ Measured with import-linter (the layer contracts in `pyproject.toml`) and the im
 | Modules / internal import edges | 1 / 0 | 29 / 95 |
 | Average fan-out per module | – | 3.3 (max. 11: `interface/main.py`, the composition root) |
 | Highest fan-in | – | 20: `domain/models.py` |
-| External packages | `langchain_ollama`, `json`, file system, `input()`/`print()`, all inside `FitnessCoach` | `pydantic` (domain), LangChain (3 infrastructure modules), Gradio (interface) |
+| External packages | `langchain_ollama`, `json`, file system, `input()`/`print()`, all inside `FitnessCoach` | `pydantic` (domain), LangChain (2 infrastructure modules), Gradio (interface) |
 
 Edges between layers: application → domain 22, interface → application 10, infrastructure →
 domain 8, infrastructure → application 7, interface → domain 4, interface → infrastructure 4
@@ -125,7 +125,7 @@ How clearly each pattern can be communicated through UML class and sequence diag
   workout feedback.
 - Diagrams against the code: all 37 inheritance arrows of the class diagrams match the code
   (checked automatically).
-- Class diagram against the code: pyreverse finds 57 classes and 29 inheritance or association
+- Class diagram against the code: pyreverse finds 57 classes and 26 inheritance or association
   relations in the final version (`pyreverse -o puml -p fitness_agent fitness_agent`). It draws no
   arrows for Pydantic list fields, so the Composite containment is checked against the attribute
   types (`weeks: list[Week]`, `sessions: list[Session]`, `exercises: list[PlannedExercise]`).

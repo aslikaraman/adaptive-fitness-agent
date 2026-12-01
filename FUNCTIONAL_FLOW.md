@@ -10,10 +10,11 @@ Two different kinds of logic are kept strictly apart. Everything below follows f
 |---|---|---|
 | **Is this plan safe / does it fit the profile?** | Deterministic rules (Strategy + Builder) | Predictable, testable, auditable |
 | **Does the plan change, and how much?** | Deterministic rules (adaptation pipeline) | Safety-relevant, must be reproducible in tests |
-| **Understanding the user's words; phrasing and explaining the plan** | LLM (LangChain + Ollama `qwen3`) | Natural language is the only reason to call a model |
+| **Understanding the user's words; choosing the week-1 exercises from the allowed pool; explaining the plan** | LLM (LangChain + Ollama `qwen3`) | Language and a choice within safe limits; every number comes from the rules |
 
-**Consequence:** the LLM *understands*, *drafts* and *explains*; it never has the last word. Every LLM
-output passes a validation gate before it can reach the user or be saved. The app therefore works with
+**Consequence:** the LLM *understands*, *drafts* and *explains*; it never has the last word. Every structured
+LLM output passes a validation gate before it is used or saved; free text (summary, explanation)
+is only shown and never feeds a decision. The app therefore works with
 the model switched off.
 
 **Retry rule (same for every LLM step):**
@@ -38,7 +39,7 @@ unavailable. Each retry re-prompts with the specific error.
 |---|---|---|
 | **User (trainee)** | – | Enters profile, views plan, gives feedback, can undo the last change |
 | **CLI and web chat UI** | interface | Show the current state and read input; no business logic. The web UI also shows the plan in a side panel and offers the menu choices as buttons |
-| **Composition root** (`interface/main.py`) | interface | Creates the concrete objects and passes them in |
+| **Composition root** (`interface/main.py`) | interface | Creates the infrastructure objects and passes them in |
 | **CoachSession + states** | application | Controls the phases: onboarding, plan review, feedback, adaptation (State pattern); both user interfaces talk only to `CoachSession` |
 | **Application services** | application | Use cases called by the states (§10), including the LLM retry loop |
 | **CoachAgent** (LangChain agent) | infrastructure (interface in application) | Turns free-text feedback into a structured `Feedback` via tools |
@@ -167,7 +168,8 @@ is safe, leaves the pattern out and fills the session with other allowed exercis
 
 ## 4. Flow F2 — Plan generation → `TrainingPlan`
 
-**Input:** validated `UserProfile`. **State:** `PlanReviewState` shows the result.
+**Input:** validated `UserProfile`. **State:** `OnboardingState` calls `PlanService.generate()` when it
+finishes; `PlanReviewState` shows the result.
 
 1. **Strategy selection (Factory Method).** `StrategyFactory.create(profile)` returns one of
    `StrengthStrategy`, `FatLossStrategy`, `EnduranceStrategy`, chosen by `profile.goal`.
@@ -272,7 +274,8 @@ new rule is a new filter.
 only filter that increases load, runs **last** and respects the flag. Pain is checked first because it
 has the highest precedence.
 
-**Error handling:** if a filter raises an exception or gets invalid input, the pipeline stops, **no**
+**Error handling:** if a filter fails on invalid input (an `AdaptationError`, or a `KeyError`,
+`IndexError`, `ValueError` or `TypeError`), the pipeline stops, **no**
 Command is executed, the plan stays unchanged and the user is told that the plan could not be adapted.
 The feedback stays saved, so the user can retry.
 
@@ -342,7 +345,7 @@ An increase (+1 step or +1 set) is forbidden for an exercise if **any** of these
 - it was already increased this week (`last_increase_week[exercise_id] = current week`), so each exercise
   gets **at most one increase per week**, which keeps load at **≤ +10 %** and volume at **≤ +1 set** per week;
 - the current feedback has `all_sets_done = false`;
-- the increase would push total weekly sets above the strategy's maximum (or the minor cap).
+- the increase would push total weekly sets above the strategy's maximum.
 
 Always:
 - An exercise is never both increased and decreased in the same cycle.
@@ -382,7 +385,7 @@ Always:
        ▼
    UserProfile ──────────────────────────────────┐
        ▼                                         │
-  F2 PLAN GENERATION (PlanReviewState)           │
+  F2 PLAN GENERATION (PlanService)               │
    StrategyFactory → Strategy → skeleton         │  (rules + catalog)
    catalog filter → allowed pool                 │
    LLM draft (qwen3) ──► Builder gate ──3 fails──┤
@@ -525,7 +528,7 @@ Scenario tests (run without a real LLM, using `FakeLLMClient`):
 | RPE 8, no pain | highest-volume exercise −1 set (or −1 load step at 2 sets) |
 | RPE 8 after a previous RPE 8 | deload: every exercise −1 set (minimum 2) |
 | RPE 10, no pain | deload: every exercise −1 set (minimum 2) |
-| Knee pain reported | offending exercise swapped (70 % load; a squat for the knee-friendly high-box squat), pattern held, no load increase anywhere, `see_professional = true` |
+| Knee pain reported | offending exercise swapped (a squat for the knee-friendly high-box squat, starting at the bottom of its rep range), pattern held, no load increase anywhere, `see_professional = true` |
 | Pain, no safe exercise of the same pattern | exercise removed from the remaining sessions, the coach says so |
 | Injury written as a note naming a region ("my knee hurts") | filtered like that region: no knee-stressing exercise in the plan |
 | Pain in a region no exercise is tagged for | every exercise −1 load step, no swap, `see_professional = true` |

@@ -75,6 +75,10 @@ classDiagram
     PlanService --> StrategyFactory
     PlanService ..> TrainingPlanBuilder : directs
     AdaptationService --> AdaptationPipeline
+    AdaptationService --> StrategyFactory
+    AdaptationService --> LLMClient : explain changes
+    PlanService --> CatalogLoader
+    AdaptationService --> CatalogLoader
     AdaptationService --> PlanCommand : execute, undo
     StrategyFactory ..> PlanningStrategy : creates
     TrainingPlanBuilder ..> TrainingPlan : builds
@@ -104,6 +108,7 @@ sequenceDiagram
     participant L as LLMClient (OllamaAdapter)
     participant B as TrainingPlanBuilder
     participant DB as Storage
+    participant AS as AdaptationService
 
     UI->>S: handle("yes")
     S->>O: handle(session, "yes")
@@ -132,6 +137,7 @@ sequenceDiagram
     P->>L: summarize_plan(profile, plan) (or a template)
     P->>DB: save_plan(plan)
     P-->>O: TrainingPlan
+    O->>AS: clear_history() (the old plan's changes cannot be undone)
     O-->>S: PlanReviewState
     S-->>UI: summary and plan
 ```

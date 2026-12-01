@@ -1,4 +1,4 @@
-# Runtime dependencies (pinned to the versions we tested with)
+# Runtime dependencies (pinned to the tested versions)
 langchain==1.5.0
 langchain-ollama==1.1.0
 pydantic==2.14.3

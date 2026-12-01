@@ -150,7 +150,8 @@ classDiagram
   state objects are not shared between sessions, because the asking states hold the answers of one
   conversation.
 - **Consequences:** + a new phase is a new class; + both user interfaces get the same flow by passing
-  text to `CoachSession.handle()`. − four extra classes for the flow.
+  text to `CoachSession.handle()`. − one class per phase plus the base classes `CoachState` and
+  `AskingState`.
 - **Known uses:** a TCP connection (LISTEN, ESTABLISHED, CLOSE_WAIT, ...); the order states of an
   online shop (placed, paid, shipped); multi-step forms and setup wizards.
 
@@ -268,7 +269,7 @@ primitive operations, `after_answer()` is a hook with an empty default.
 - **Solution:**
   - Command: the filters are the Clients that create `SwapExerciseCommand`,
     `RemoveExerciseCommand`, `AdjustVolumeCommand` and `RescheduleCommand` with all parameters as
-    members; `AdaptationService` executes and undoes them; the `TrainingPlan` is the Receiver.
+    members (the pipeline itself adds the `RescheduleCommand` that marks the logged session done); `AdaptationService` executes and undoes them; the `TrainingPlan` is the Receiver.
   - Memento: `execute()` stores a `PlanMemento` of the `TrainingPlan` (Originator:
     `create_memento()`, `restore()`); each Command is the Caretaker of its Memento, and `undo()`
     restores it.
