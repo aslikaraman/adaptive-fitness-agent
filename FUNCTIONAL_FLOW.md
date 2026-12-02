@@ -145,24 +145,26 @@ in `execute()` before changing anything and restores it in `undo()`. Because `he
    | injuries | region ∈ known list, optional free-text note | unknown region → stored in `injury_notes` (see below) |
 
    **Minor caps** (`minor = true`): at most 4 sessions per week; no exercise with level `advanced`;
-   at most 3 sets per exercise and 75 % of the start load; kg increases always use the small step
-   (+2.5 %, §6.3).
+   at most 3 sets per exercise in the prescription of week 1 and 75 % of the start load; kg increases
+   always use the small step (+2.5 %, §6.3). The week-3 progression and a TOO_EASY step may still add
+   one set, as for adults.
 
    **Unknown injury region:** the text is kept in `injury_notes`. It cannot be filtered automatically, so
-   the plan summary repeats it and adds the "see a professional" hint (§6.5). A note that names a known
+   the plan summary repeats it and asks the user to see a doctor or physiotherapist if unsure. A note that names a known
    region ("my knee hurts when I squat") becomes an injury of that region, so the safety filter
    always sees it, whichever field the LLM wrote it into.
 
    Extraction follows the retry rule (§0): after 3 failed attempts `OnboardingState` asks each field as a
    fixed-choice question.
 4. The profile is saved through `Storage`.
-5. `OnboardingState` returns the next state → plan generation (F2).
+5. `OnboardingState` starts the plan generation (F2) and returns `PlanReviewState`, which shows the plan.
 
 **Output:** a validated `UserProfile`.
 **Edge cases:** 7 days/week → still at least one rest day is scheduled (max 6 sessions, §6.4).
-No equipment at all → allowed; the strategy restricts the pool to bodyweight exercises.
-Injury that blocks a whole movement pattern → the strategy substitutes within the pattern or, if nothing
-is safe, leaves the pattern out and fills the session with other allowed exercises.
+No equipment at all → allowed; the allowed pool (§4.3) then holds only bodyweight exercises.
+Injury that blocks a whole movement pattern → the allowed pool holds only safe exercises; the fallback
+takes another exercise of the same pattern or, if none is safe, leaves the pattern out and fills the
+session with other allowed exercises.
 
 ---
 
@@ -324,9 +326,9 @@ instead (within the rep range; at the top of the range: no change).
 
 | Precedence | Condition | Action |
 |---|---|---|
-| **1** | `pain = true` (`SafetyFilter`) | **Offending exercises** = exercises of the logged session whose `contraindicated_regions` contains `pain_region`. Each one is swapped (`SwapExerciseCommand`) for the first catalog exercise with the same movement pattern that is in the allowed pool and not contraindicated for `pain_region`; the replacement starts at **70 % of the old load** (kg), at the Strategy's time for it (timed) or at the bottom of its rep range (bodyweight). No safe alternative → the exercise is removed from the remaining sessions and the coach says so. **No exercise matches** the region → every exercise of the session gets −1 load step. The patterns of the offending exercises are **held** until the end of the next week (`held_patterns`). Sets `no_increase = true` and `see_professional = true`. |
-| **2** | TOO_HARD_SEVERE | **Deload:** every exercise of the session −1 set (minimum 2 sets); exercises already at 2 sets get −1 load step instead. Rest intervals stay the same. |
-| **3** | TOO_HARD | The exercise with the **highest volume** (sets × reps; tie → the first in the session) gets −1 set; if it already has 2 sets, −1 load step instead. The rest of the plan stays the same. |
+| **1** | `pain = true` (`SafetyFilter`) | **Offending exercises** = exercises of the logged session whose `contraindicated_regions` contains `pain_region`. Each one is swapped (`SwapExerciseCommand`) for the first catalog exercise with the same movement pattern that is in the allowed pool, not contraindicated for `pain_region` and not already in the session; the replacement starts at **70 % of the old load** (kg), at the Strategy's time for it (timed) or at the bottom of its rep range (bodyweight). No safe alternative → the exercise is removed from the remaining sessions and the coach says so. **No exercise matches** the region → every exercise of the session gets −1 load step. The patterns of the offending exercises are **held** until the end of the next week (`held_patterns`). Sets `no_increase = true` and `see_professional = true`. |
+| **2** | TOO_HARD_SEVERE | **Deload:** every exercise of the session −1 set (minimum 2 sets); exercises at 2 sets or fewer (or at the strategy's weekly set minimum) get −1 load step instead. Rest intervals stay the same. |
+| **3** | TOO_HARD | The exercise with the **highest volume** (sets × reps; tie → the first in the session) gets −1 set; if it has 2 sets or fewer (or the week is at the strategy's set minimum), −1 load step instead. The rest of the plan stays the same. |
 | **4** | ON_TARGET | **No change.** The built-in weekly progression continues. |
 | **5** | TOO_EASY | Every exercise of the session +1 load step, unless an increase is forbidden (§6.4). An exercise with no later session in the plan has nothing to raise; the coach says so. |
 | **6** | INCOMPLETE_LOW | **No change.** The coach shows the hint: "Plan unchanged. If time is the problem, choose 'New plan' and give fewer days per week." |
