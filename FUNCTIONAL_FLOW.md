@@ -436,7 +436,7 @@ sequenceDiagram
     S->>AS: adapt(Feedback)
     AS->>P: run(AdaptationContext)
     P->>P: SafetyFilter → ScheduleFilter → LoadFilter
-    P-->>AS: context with [SwapExerciseCommand, AdjustVolumeCommand, ...]
+    P-->>AS: context with [RescheduleCommand (session done), SwapExerciseCommand, ...]
     AS->>C: execute() each, in order (one history entry, kept in memory)
     C->>C: store PlanMemento, change plan
     AS->>ST: save_plan(plan)
@@ -528,8 +528,8 @@ Scenario tests (run without a real LLM, using `FakeLLMClient`):
 | Same exercise TOO_EASY twice in one week | second increase is skipped (one increase per week) |
 | RPE 6, all sets done, no pain | plan unchanged |
 | RPE 8, no pain | highest-volume exercise −1 set (or −1 load step at 2 sets) |
-| RPE 8 after a previous RPE 8 | deload: every exercise −1 set (minimum 2) |
-| RPE 10, no pain | deload: every exercise −1 set (minimum 2) |
+| RPE 8 after a previous RPE 8 | deload: every exercise −1 set (or −1 load step at 2 sets) |
+| RPE 10, no pain | deload: every exercise −1 set (or −1 load step at 2 sets) |
 | Knee pain reported | offending exercise swapped (a squat for the knee-friendly high-box squat, starting at the bottom of its rep range), pattern held, no load increase anywhere, `see_professional = true` |
 | Pain, no safe exercise of the same pattern | exercise removed from the remaining sessions, the coach says so |
 | Injury written as a note naming a region ("my knee hurts") | filtered like that region: no knee-stressing exercise in the plan |

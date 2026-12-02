@@ -41,7 +41,8 @@ python -m fitness_agent.interface.web      # web chat UI, then open http://local
 ```
 
 Your profile, plan and feedback are saved in `data/`. Without a running Ollama the app still
-works: it asks fixed questions instead of reading free text and builds the plan with fixed rules.
+works: when it cannot read your free-text answers, it asks short fixed questions instead, and it
+builds the plan with fixed rules.
 Delete `data/` to start again as a new user.
 
 ## Using the app

@@ -423,7 +423,8 @@ classDiagram
   schema, the allowed exercises, the weekly volume and the structure. There is one concrete
   Builder, so there is no abstract Builder interface.
 - **Consequences:** + both creation paths share one validation, which also answers how the parts
-  are known to be correctly configured: a wrong combination fails in `build()`; + finer control
+  are known to be correctly configured: a wrong combination fails in `build()`; + construction is isolated from the
+  representation: `TrainingPlan` holds no assembly or validation code; + finer control
   of construction. − construction is no longer a single constructor call.
 - **Known uses:** `StringBuilder` in Java and C#; Java's `HttpRequest.newBuilder()`; SQLAlchemy's
   query construction (`select(...).where(...).order_by(...)`).
@@ -513,7 +514,7 @@ classDiagram
 ## Refactoring from the baseline
 
 The baseline (git tag `v0-baseline`, one file) contains typical code smells. They are technical
-debt: the interest is the extra work on every change (a new goal means edits in four places of one
+debt: the principal is the effort to fix the design (the refactoring into layers and patterns), the interest is the extra work on every change (a new goal means edits in four places of one
 file, one of them inside the 600-line `run()` method, see [METRICS.md](METRICS.md)), and the
 refactoring is the repayment. Each refactoring step removed some of the smells by introducing a
 pattern, while the behaviour stayed the same (the scenario tests check the same rules end to end).
