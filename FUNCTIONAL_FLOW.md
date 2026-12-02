@@ -107,7 +107,7 @@ HistoryEntry
 ```
 
 **Exercise catalog:** `resources/exercise_catalog.json`, a hand-checked file (drafted with AI help,
-every entry reviewed) with about 40–60 exercises. It covers every movement pattern, every equipment
+every entry reviewed) with 51 exercises. It covers every movement pattern, every equipment
 option and all three levels, so every profile has a non-empty allowed pool (checked by a unit test).
 Every entry has all `Exercise` fields above. `JsonCatalogLoader` loads the file; the domain only
 receives the list of `Exercise` objects.

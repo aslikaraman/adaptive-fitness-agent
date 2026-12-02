@@ -26,7 +26,7 @@ much) is made by deterministic code, so it can be tested without a model.
 | Strategy | Behavior | `domain/strategies.py` |
 | Template Method | Behavior | `PlanCommand` in `domain/commands.py`, `AskingState`, `SplitStrategy` |
 | Command | Behavior | `domain/commands.py` |
-| Adapter | Refactoring target | `infrastructure/ollama_adapter.py` |
+| Adapter | Wrapping | `infrastructure/ollama_adapter.py` |
 | Factory Method | Creational | `StrategyFactory` in `domain/strategies.py` |
 | Builder | Creational | `domain/builder.py` |
 | Memento | Creational | `PlanMemento` in `domain/plan.py` |
@@ -54,7 +54,8 @@ patterns.
   and the web UI share all other layers); + every layer is tested alone. − a new field (e.g. in
   `Feedback`) passes through the domain, the agent tool and the user interface; − the right
   granularity is a judgement call (four layers, not more); − some indirection, negligible next to
-  the time an LLM call takes.
+  the time an LLM call takes; − no fine-grained control of the lower layers: the application cannot
+  set model details such as the temperature, they are fixed in `infrastructure/ollama_model.py`.
 - **Known uses:** the TCP/IP protocol stack; operating systems (kernel, system libraries,
   applications); LangChain, which separates the model integrations from the agent logic.
 
@@ -99,13 +100,15 @@ classDiagram
 - **Solution:** the task is divided into the sequence `SafetyFilter → ScheduleFilter → LoadFilter`
   with the common interface `process(context)`. `AdaptationContext` is the data format passed
   along the pipe; the connection is push: `AdaptationPipeline.run()` pushes the context through the
-  filters, whose default order is set up in one place. Error handling: if a filter fails, no
-  Command is executed and the plan stays unchanged.
+  filters, whose default order is set up in one place. The pipes are direct calls without buffers,
+  because one feedback is processed at a time. Error handling: if a filter fails, no Command is
+  executed and the plan stays unchanged.
 - **Consequences:** + a new rule is a new filter, testable alone; + the order is visible in one place,
-  and `SafetyFilter` runs first, so safety is decided before any increase. − shared information
-  (e.g. "no increase after pain") has to travel in the context; − the order of the filters
-  matters; − error handling is crucial, so it is designed and tested (a failing filter changes
-  nothing).
+  and `SafetyFilter` runs first, so safety is decided before any increase; + all filters read and
+  write the same context object, so there is no data transformation between the stages.
+  − shared information (e.g. "no increase after pain") has to travel in the context; − the order
+  of the filters matters; − error handling is crucial, so it is designed and tested (a failing
+  filter changes nothing).
 - **Known uses:** Unix shell pipelines (`cat file | grep x | sort`); the passes of a compiler
   (lexer, parser, optimizer, code generator); LangChain's runnable chains (`prompt | model | parser`).
 
@@ -149,9 +152,12 @@ classDiagram
   so the states make the transitions; `CoachSession` only stores and calls the current one. The
   state objects are not shared between sessions, because the asking states hold the answers of one
   conversation.
-- **Consequences:** + a new phase is a new class; + both user interfaces get the same flow by passing
-  text to `CoachSession.handle()`. − one class per phase plus the base classes `CoachState` and
-  `AskingState`.
+- **Consequences:** + a new phase is a new class; + exactly one state is current, so phases are never
+  mixed; + both user interfaces get the same flow by passing text to `CoachSession.handle()`.
+  − one class per phase plus the base classes `CoachState` and `AskingState`; − special
+  transitions need an extra hook: a state that moves on as soon as it is entered
+  (`AdaptationState` adapts the plan and goes back to the plan review) returns its successor from
+  `enter()`.
 - **Known uses:** a TCP connection (LISTEN, ESTABLISHED, CLOSE_WAIT, ...); the order states of an
   online shop (placed, paid, shipped); multi-step forms and setup wizards.
 
@@ -181,14 +187,19 @@ classDiagram
   times and progression.
 - **Problem:** a goal-based `if/else` would appear in three places: the plan skeleton, the Builder's
   limits and the adaptation guardrails.
-- **Forces:** interchangeable variants of one algorithm; each variation handled in one place.
+- **Forces:** interchangeable variants of one algorithm; the variant is chosen at runtime from the
+  user's goal; each variation handled in one place.
 - **Solution:** the interface `PlanningStrategy` with `StrengthStrategy`, `FatLossStrategy` and
   `EnduranceStrategy`. The plan service, the Builder and the adaptation filters only know the
   interface. `SplitStrategy` holds what the three goals share (Template Method). The Factory Method
   `StrategyFactory` selects the concrete Strategy from the user's goal at runtime.
-- **Consequences:** + a new goal is one new class; + each goal is tested alone. − three classes
-  instead of one function. A lookup table per goal would not be enough: the goals differ in
-  behaviour, not only in numbers (endurance makes timed bouts longer, fat loss shortens rests).
+- **Consequences:** + a new goal is one new class; + each goal is tested alone; + the goal is a
+  part of the services, not a subclass of them (no `StrengthPlanService`); + one Strategy object
+  is reused by the plan service, the Builder and the adaptation. − three classes instead of one
+  function; − the profile is passed into every call, because a Strategy holds no data of its own
+  (it needs no private fields of its callers). A lookup table per goal would not be enough: the
+  goals differ in behaviour, not only in numbers (endurance makes timed bouts longer, fat loss
+  shortens rests).
 - **Known uses:** the `key` function of Python's `sorted()` and Java's `Comparator`; the
   compression methods of Python's `zipfile` (stored, deflated, bzip2, lzma); hybrid sorting such as
   TimSort, which switches between insertion sort and merge sort.
@@ -264,25 +275,32 @@ primitive operations, `after_answer()` is a hook with an empty default.
 - **Context:** the plan changes after every feedback, and the user must be able to take a change back.
 - **Problem:** plan changes must be undoable, and the plan's state restorable, without exposing its
   internals.
-- **Forces:** changes must be undoable; the plan may change only in controlled, logged steps;
-  encapsulation must not break.
+- **Forces:** changes must be undoable; the code that runs a change should not depend on how the
+  change is made; the plan may change only in controlled, logged steps; encapsulation must not
+  break.
 - **Solution:**
   - Command: the filters are the Clients that create `SwapExerciseCommand`,
     `RemoveExerciseCommand`, `AdjustVolumeCommand` and `RescheduleCommand` with all parameters as
-    members (the pipeline itself adds the `RescheduleCommand` that marks the logged session done); `AdaptationService` executes and undoes them; the `TrainingPlan` is the Receiver.
+    members (the pipeline itself adds the `RescheduleCommand` that marks the logged session done);
+    `AdaptationService` executes and undoes them through the interface `execute()`/`undo()`; the
+    `TrainingPlan` is the Receiver, passed to `execute(plan)` at runtime.
   - Memento: `execute()` stores a `PlanMemento` of the `TrainingPlan` (Originator:
     `create_memento()`, `restore()`); each Command is the Caretaker of its Memento, and `undo()`
     restores it.
   - The history keeps the executed Commands, one entry per feedback cycle; a new plan starts with
     an empty history.
 - **Consequences:** + undo and the change history need no extra code in the filters; + filters only
-  decide, Commands change; + the two patterns combine well: the Command decides when a snapshot
-  is taken, the Memento keeps the plan's internals encapsulated. − more objects; each Command
-  stores all its parameters and one plan snapshot. The history is kept in memory only, so a stored
-  snapshot cannot be altered outside the application.
-- **Known uses:** undo/redo in text and image editors; task queues that store each job as an
-  object with its parameters (e.g. Celery tasks); database transactions that are rolled back to
-  their state before the change.
+  decide, Commands change; + each Command can be executed and tested in isolation; + the two
+  patterns combine well: the Command decides when a snapshot is taken, the Memento keeps the
+  plan's internals encapsulated. − more objects; each Command stores all its parameters and one
+  plan snapshot. The history is kept in memory only, so a stored snapshot cannot be altered
+  outside the application.
+- **Known uses:**
+  - Command: undo/redo in text and image editors, e.g. Qt's `QUndoCommand`; task queues that store
+    each job as an object with its parameters (e.g. Celery tasks); menu and toolbar actions in GUI
+    toolkits.
+  - Memento: saved games that store and reload the game state; savepoints of database transactions
+    that are rolled back to their state before the change; snapshots of virtual machines.
 
 ```mermaid
 classDiagram
@@ -312,7 +330,7 @@ classDiagram
     TrainingPlan ..> PlanMemento : Originator
 ```
 
-### Adapter (Refactoring target)
+### Adapter (Wrapping)
 
 - **Context:** the application needs a language model, provided by LangChain and Ollama.
 - **Problem:** external API details (LangChain's and Ollama's calls, output types and exceptions)
@@ -354,8 +372,9 @@ classDiagram
 - **Problem:** the callers must get a Strategy without knowing its concrete class.
 - **Forces:** the callers only need the common interface; the class cannot be chosen when the code
   is written; the decision belongs in one place.
-- **Solution:** `PlanningStrategy` is the interface every Strategy implements, and
-  `StrategyFactory.create(profile)` creates the right one from a lookup of `goal` to class.
+- **Solution:** `PlanningStrategy` is the interface every Strategy implements (Product; the three
+  goal Strategies are the concrete Products), and `StrategyFactory.create(profile)` (Creator with
+  the factory method) creates the right one from a lookup of `goal` to class.
   Implementation decisions:
   - naming: `StrategyFactory`, after the product it creates;
   - constructor parameters: none, the Strategies are stateless;
@@ -366,7 +385,8 @@ classDiagram
   - one concrete creator instead of an abstract one, because there is one product family.
 - **Consequences:** + the plan service, the Builder and the adaptation never name a concrete
   Strategy (decoupling of implementation and usage); + a new goal is one class plus one line in
-  the lookup. − it requires the `PlanningStrategy` interface.
+  the lookup; ~ the constructors of the concrete Strategies are hidden behind `create()`. − it
+  requires the `PlanningStrategy` interface.
 - **Known uses:** LangChain's `init_chat_model()` returns the chat model class for a provider name;
   Python's `pathlib.Path()` returns a `WindowsPath` or a `PosixPath` depending on the system; Java's
   `Calendar.getInstance()` returns the calendar for the locale.
@@ -396,13 +416,15 @@ classDiagram
   fallback, and it must be valid before anything uses it.
 - **Forces:** the construction steps should be independent of who drives them; many construction
   options (days, sessions, exercises per goal).
-- **Solution:** `TrainingPlanBuilder` with the steps `start_week()`, `add_session()`,
-  `add_exercise()` and `build()`. Two Directors drive the same steps: the plan service (LLM draft)
-  and the Strategy (fallback week, weeks 2-4). `build()` is the only way to get a plan; it checks
-  the schema, the allowed exercises, the weekly volume and the structure. There is one concrete
+- **Solution:** `TrainingPlanBuilder` (concrete Builder) with the part steps `start_week()`,
+  `add_session()` and `add_exercise()`, and `build()`, which returns the Product, the
+  `TrainingPlan`. Two Directors drive the same steps: the plan service (LLM draft) and the
+  Strategy (fallback week, weeks 2-4). `build()` is the only way to get a plan; it checks the
+  schema, the allowed exercises, the weekly volume and the structure. There is one concrete
   Builder, so there is no abstract Builder interface.
-- **Consequences:** + both creation paths share one validation; + finer control of construction.
-  − construction is no longer a single constructor call.
+- **Consequences:** + both creation paths share one validation, which also answers how the parts
+  are known to be correctly configured: a wrong combination fails in `build()`; + finer control
+  of construction. − construction is no longer a single constructor call.
 - **Known uses:** `StringBuilder` in Java and C#; Java's `HttpRequest.newBuilder()`; SQLAlchemy's
   query construction (`select(...).where(...).order_by(...)`).
 
@@ -434,7 +456,8 @@ classDiagram
   there are no parent references (every call goes downward), an exercise never gets children, and
   the sums are small, so nothing is cached.
 - **Consequences:** + one call on a week reaches every exercise, so the volume rule is written once.
-  − each call does hidden work on every exercise below it.
+  − each call does hidden work on every exercise below it. The call hierarchy is at most three
+  levels deep, and `total_sets()` only reads, so there are no hidden side effects.
 - **Known uses:** file systems (directories and files); the HTML DOM (elements containing
   elements); GUI widget trees, e.g. the nested rows and columns of the Gradio page.
 
@@ -457,27 +480,43 @@ classDiagram
 ### Retry with Fallback
 
 - **Context:** a local LLM sometimes returns invalid structured output or is not running at all.
+- **Problem:** a failed model call must not stop the application or let an invalid result through.
+- **Forces:** most failures are transient and a second attempt with the error often succeeds; the
+  user should not wait for endless attempts; the result must always be valid.
 - **Solution:** each structured LLM step gets at most 3 attempts, each retry re-prompted with the
   specific error (`with_retries()` in `application/retry.py`); after the last failure a deterministic
   fallback produces the result (fixed questions, rule-based plan, template text).
   See [FUNCTIONAL_FLOW.md](FUNCTIONAL_FLOW.md) §0.
-- **Consequences:** + the application works with the model switched off. − every LLM step needs a
-  path without the LLM.
+- **Consequences:** + the application works with the model switched off; + every final plan is
+  valid (100 % in the validity metric). − every LLM step needs a path without the LLM; − a
+  failing step costs up to three model calls before the fallback.
+- **Known uses:** the retry settings of HTTP clients (urllib3's `Retry`); the retry and fallback
+  policies of resilience libraries such as resilience4j and Polly; LangChain's
+  `with_retry()` and `with_fallbacks()` on runnables.
 
 ### Tool-calling agent (ReAct-style)
 
 - **Context:** free-text feedback ("my knee hurt, skipped Thursday") must become structured data.
+- **Problem:** the model must understand the user's words without being able to change the plan
+  itself.
+- **Forces:** users write freely; every change must still go through the deterministic rules; the
+  model's abilities must be limited and testable.
 - **Solution:** a LangChain agent behind the `CoachAgent` interface with the tools `get_profile`,
   `get_current_plan`, `submit_feedback` and `undo_last_change`; it can only act through these tools,
   so every decision stays in the application's rules.
-- **Consequences:** + new abilities are new tools. − tool calling is less reliable with a small local
-  model, so the fixed questions remain as the fallback.
+- **Consequences:** + new abilities are new tools; + the agent is replaced by `FakeAgent` in the
+  tests. − tool calling is less reliable with a small local model, so the fixed questions remain
+  as the fallback.
+- **Known uses:** LangChain's tool-calling agents; the function and tool calling of the OpenAI and
+  Anthropic APIs; the ReAct method (reasoning and acting with tools, Yao et al., 2022).
 
 ## Refactoring from the baseline
 
-The baseline (git tag `v0-baseline`, one file) contains typical code smells. Each refactoring step
-removed some of them by introducing a pattern, while the behaviour stayed the same (the scenario
-tests check the same rules end to end).
+The baseline (git tag `v0-baseline`, one file) contains typical code smells. They are technical
+debt: the interest is the extra work on every change (a new goal means edits in four places of one
+file, one of them inside the 600-line `run()` method, see [METRICS.md](METRICS.md)), and the
+refactoring is the repayment. Each refactoring step removed some of the smells by introducing a
+pattern, while the behaviour stayed the same (the scenario tests check the same rules end to end).
 
 | Code smell (anti-pattern) | In the baseline | Change | Commit |
 |---|---|---|---|
@@ -513,7 +552,7 @@ the application.
 | **Singleton** | It provides exactly one globally accessible instance. Each object is created once in `main.py` and passed in; a global access point would prevent replacing `OllamaAdapter` with `FakeLLMClient` in tests. |
 | **Abstract Factory** | It creates families of related objects. There is one provider family (Ollama); a second provider would be one new `LLMClient` class, not a family of related objects. |
 | **Prototype** | It creates objects whose classes are only known at runtime by copying. All classes and fields are fixed Pydantic models. |
-| **Flyweight** | It shares state between many expensive objects. The catalog has about 50 exercises, and sessions refer to them by `exercise_id`. |
+| **Flyweight** | It shares the common (intrinsic) state of many objects through a factory and passes the differences (extrinsic state) in. The catalog has 51 exercises, loaded once; a plan refers to them by `exercise_id` and keeps only its own numbers (sets, reps, load). With so few objects a Flyweight factory would not pay off. |
 | **Decorator** | It combines optional behaviours at runtime. The behaviours are not combined: each goal is one Strategy and each rule one filter. |
 | **Visitor** | It adds operations to a structure of classes with different interfaces. All parts of the Composite share one interface, so the operations live in the Composite. |
 | **Broker** | It coordinates independent components in a distributed system. The application is a single local process. |
@@ -522,5 +561,5 @@ the application.
 | **MVC** | Its goals (domain logic independent of the user interface, several views) are met by Layers and State: the CLI and the web UI are two views, the plan panel (`plan_view.py`) reads the model's state, and the current State interprets the input. A Controller per view and change notifications are not needed, because the page is redrawn after every input. |
 | **MVP** | A Presenter updates its View explicitly. With one page and no presentation logic beyond rendering the plan, a Presenter would only forward calls. |
 | **MVVM** | It keeps the View in sync with a ViewModel through data binding. Gradio has no binding to a model object, and the panel is re-rendered after each input. |
-| **BLoC** | The View sends events to a BLoC and renders the states it emits as streams. `CoachSession` plays a similar role (input in, next state out), but synchronously: the views read one result per request, so the stream and subscription infrastructure is not needed. |
+| **BLoC** | The View sends events to a BLoC, which processes them and emits observable states for the View to render. `CoachSession` plays a similar role (input in, next state out), but synchronously: the views read one result per request, so the event and observable-state infrastructure is not needed. |
 | **MOVE** | It makes workflows explicit Operations and connects them through events. The workflows already have an explicit home in the application services (MOVE's Operations); they run synchronously, one input at a time, so no event connections are needed. |
