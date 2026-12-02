@@ -28,7 +28,7 @@ layers, and `application` never imports `infrastructure` or `interface`.
 | `domain/` | Pure Python models and rules: `UserProfile`, `Exercise`, `Feedback`, the `TrainingPlan` Composite, planning Strategies + `StrategyFactory`, `TrainingPlanBuilder`, the allowed-pool filter, the adaptation filters, Commands + `PlanMemento` | standard library, `pydantic` |
 | `application/` | Application services used by the states (incl. the LLM retry loop), the `CoachSession` State machine and its states, and the **interfaces** `LLMClient`, `CoachAgent`, `Storage`, `CatalogLoader` | `domain` |
 | `infrastructure/` | The **implementations** of those interfaces: `OllamaAdapter` (`LLMClient`), the LangChain agent (`CoachAgent`), `JsonStorage` (`Storage`), `JsonCatalogLoader` (`CatalogLoader`), plus the prompt templates and `ollama_model.py` (the shared model settings) | `application`, `domain`, LangChain, Ollama |
-| `interface/` | Two thin views on the same `CoachSession`: the CLI (`cli.py`) and the web chat UI (`web.py`, with the plan panel `plan_view.py`, `style.css` and the icons in `assets/`); `main.py`, the composition root | all layers |
+| `interface/` | Two thin views on the same `CoachSession`: the CLI (`cli.py`) and the web chat UI (`web.py`, with the plan panel `plan_view.py`, `style.css` and the icons in `assets/`); `main.py`, the composition root | all layers, Gradio |
 
 `pydantic` is allowed in the domain because it only describes and validates data; it does no I/O and
 does not tie the domain to an LLM.
@@ -69,7 +69,7 @@ storage instead.
 - **State:** the Strategies and the filters keep no state between calls, and a
   `TrainingPlanBuilder` lives only for the construction of one plan.
   The state lives in the data (`TrainingPlan`, `UserProfile`), in `Storage` (the JSON files) and in two
-  application objects: `CoachSession` (the current phase of the conversation) and `AdaptationService`
+  application objects: `CoachSession` (the current state of the conversation, with the onboarding answers collected so far) and `AdaptationService`
   (the undo history, kept in memory for the running session).
 - **Black boxes:** a layer is used only through its public classes and interfaces. The
   application knows `LLMClient`, not `ChatOllama`; the CLI and the web UI send input only
@@ -100,7 +100,7 @@ from `pydeps` are the coupling metric (METRICS.md).
 | New … | Goes into | Why |
 |---|---|---|
 | goal (e.g. mobility) | new Strategy class in `domain/` + register it in `StrategyFactory` | business rule |
-| adaptation rule | new filter in `domain/`, added to the pipeline in `main.py` (`AdaptationService(pipeline=...)`) | business rule |
+| adaptation rule | new `AdaptationFilter` subclass in `domain/adaptation.py`, added to the default filter list of `AdaptationPipeline` (today Safety → Schedule → Load); a different order can be passed in `main.py` (`AdaptationService(..., pipeline=AdaptationPipeline([...]))`) | business rule |
 | LLM provider (e.g. Groq) | new class in `infrastructure/` implementing `LLMClient`; switch it in `main.py` | external detail |
-| storage format | new class in `infrastructure/` implementing `Storage` | external detail |
-| menu option or question | a state in `application/states.py`; the CLI and the web UI only pass input to `CoachSession` (a new menu option also gets a quick button in `web.py`) | conversation flow |
+| storage format | new class in `infrastructure/` implementing `Storage`; switch it in `main.py` | external detail |
+| menu option or question | in `application/states.py`: a new branch in `PlanReviewState.handle()` (plus a new state if the option needs its own dialogue), or a new `Question` for the onboarding; the CLI and the web UI only pass input to `CoachSession` (a new menu option also gets a quick button in `web.py`) | conversation flow |
