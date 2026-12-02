@@ -194,8 +194,8 @@ classDiagram
   interface. `SplitStrategy` holds what the three goals share (Template Method). The Factory Method
   `StrategyFactory` selects the concrete Strategy from the user's goal at runtime.
 - **Consequences:** + a new goal is one new class; + each goal is tested alone; + the goal is a
-  part of the services, not a subclass of them (no `StrengthPlanService`); + one Strategy object
-  is reused by the plan service, the Builder and the adaptation. − three classes instead of one
+  part of the services, not a subclass of them (no `StrengthPlanService`); + the plan service hands
+  its Strategy object to the Builder, and the adaptation gets one from the same factory. − three classes instead of one
   function; − the profile is passed into every call, because a Strategy holds no data of its own
   (it needs no private fields of its callers). A lookup table per goal would not be enough: the
   goals differ in behaviour, not only in numbers (endurance makes timed bouts longer, fat loss
@@ -220,7 +220,7 @@ classDiagram
     SplitStrategy <|-- FatLossStrategy
     SplitStrategy <|-- EnduranceStrategy
     PlanService ..> PlanningStrategy : Context
-    AdaptationService ..> PlanningStrategy : Context
+    AdaptationFilter ..> PlanningStrategy : Context (via AdaptationContext)
     TrainingPlanBuilder --> PlanningStrategy : weekly limits
 ```
 
@@ -419,7 +419,7 @@ classDiagram
 - **Solution:** `TrainingPlanBuilder` (concrete Builder) with the part steps `start_week()`,
   `add_session()` and `add_exercise()`, and `build()`, which returns the Product, the
   `TrainingPlan`. Two Directors drive the same steps: the plan service (LLM draft) and the
-  Strategy (fallback week, weeks 2-4). `build()` is the only way to get a plan; it checks the
+  Strategy (fallback week, weeks 2-4). `build()` is the only way to create a new plan (a saved plan is only loaded again); it checks the
   schema, the allowed exercises, the weekly volume and the structure. There is one concrete
   Builder, so there is no abstract Builder interface.
 - **Consequences:** + both creation paths share one validation, which also answers how the parts
@@ -549,10 +549,10 @@ the application.
 
 | Pattern | Why not |
 |---|---|
-| **Singleton** | It provides exactly one globally accessible instance. Each object is created once in `main.py` and passed in; a global access point would prevent replacing `OllamaAdapter` with `FakeLLMClient` in tests. |
+| **Singleton** | It provides exactly one globally accessible instance. Each object is created in `main.py` (one set per session) and passed in; a global access point would prevent replacing `OllamaAdapter` with `FakeLLMClient` in tests. |
 | **Abstract Factory** | It creates families of related objects. There is one provider family (Ollama); a second provider would be one new `LLMClient` class, not a family of related objects. |
 | **Prototype** | It creates objects whose classes are only known at runtime by copying. All classes and fields are fixed Pydantic models. |
-| **Flyweight** | It shares the common (intrinsic) state of many objects through a factory and passes the differences (extrinsic state) in. The catalog has 51 exercises, loaded once; a plan refers to them by `exercise_id` and keeps only its own numbers (sets, reps, load). With so few objects a Flyweight factory would not pay off. |
+| **Flyweight** | It shares the common (intrinsic) state of many objects through a factory and passes the differences (extrinsic state) in. The catalog has 51 exercises, loaded once; a plan refers to them by `exercise_id` and keeps only its own values (sets, reps, load, rest and the copied load type). With so few objects a Flyweight factory would not pay off. |
 | **Decorator** | It combines optional behaviours at runtime. The behaviours are not combined: each goal is one Strategy and each rule one filter. |
 | **Visitor** | It adds operations to a structure of classes with different interfaces. All parts of the Composite share one interface, so the operations live in the Composite. |
 | **Broker** | It coordinates independent components in a distributed system. The application is a single local process. |
