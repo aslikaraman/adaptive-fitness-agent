@@ -125,8 +125,8 @@ How clearly each pattern can be communicated through UML class and sequence diag
   workout feedback.
 - Diagrams against the code: all 37 inheritance arrows of the class diagrams match the code
   (checked automatically).
-- Class diagram against the code: pyreverse finds 57 classes and 26 inheritance or association
-  relations in the final version (`pyreverse -o puml -p fitness_agent fitness_agent`). It draws no
+- Class diagram against the code: pyreverse finds 57 classes and 34 relations (23 inheritance,
+  5 association, 6 aggregation) in the final version (`pyreverse -o puml -p fitness_agent fitness_agent`). It draws no
   arrows for Pydantic list fields, so the Composite containment is checked against the attribute
   types (`weeks: list[Week]`, `sessions: list[Session]`, `exercises: list[PlannedExercise]`).
 - Docstring coverage with interrogate (supporting number only): baseline 0 %, final 100 %.

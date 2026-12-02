@@ -100,7 +100,7 @@ from `pydeps` are the coupling metric (METRICS.md).
 | New … | Goes into | Why |
 |---|---|---|
 | goal (e.g. mobility) | new Strategy class in `domain/` + register it in `StrategyFactory` | business rule |
-| adaptation rule | new `AdaptationFilter` subclass in `domain/adaptation.py`, added to the default filter list of `AdaptationPipeline` (today Safety → Schedule → Load); a different order can be passed in `main.py` (`AdaptationService(..., pipeline=AdaptationPipeline([...]))`) | business rule |
+| adaptation rule | new `AdaptationFilter` subclass in its own module in `domain/`, passed in `main.py` together with the existing filters (`AdaptationService(..., pipeline=AdaptationPipeline([...]))`); the default order Safety → Schedule → Load in `domain/adaptation.py` cannot import a filter from its own module without a circular import (METRICS.md) | business rule |
 | LLM provider (e.g. Groq) | new class in `infrastructure/` implementing `LLMClient`; switch it in `main.py` | external detail |
 | storage format | new class in `infrastructure/` implementing `Storage`; switch it in `main.py` | external detail |
 | menu option or question | in `application/states.py`: a new branch in `PlanReviewState.handle()` (plus a new state if the option needs its own dialogue), or a new `Question` for the onboarding; the CLI and the web UI only pass input to `CoachSession` (a new menu option also gets a quick button in `web.py`) | conversation flow |
