@@ -84,7 +84,7 @@ classDiagram
     OnboardingService --> Storage
     PlanService --> Storage
     AdaptationService --> Storage
-    AdaptationPipeline ..> PlanCommand : creates
+    AdaptationPipeline ..> PlanCommand : creates (with its filters)
     StrategyFactory ..> PlanningStrategy : creates
     TrainingPlanBuilder --> PlanningStrategy : weekly limits
     TrainingPlanBuilder ..> TrainingPlan : builds
@@ -127,6 +127,7 @@ sequenceDiagram
     O->>P: generate(profile)
     P->>F: create(profile)
     F-->>P: Strategy for the goal
+    Note over P: pool = allowed_pool(catalog, profile)
     P->>St: constraints(profile)
     loop at most 3 attempts
         P->>L: generate_plan(profile, constraints, pool, previous_error)
@@ -145,5 +146,5 @@ sequenceDiagram
     P-->>O: TrainingPlan
     O->>AS: clear_history() (the old plan's changes cannot be undone)
     O-->>S: PlanReviewState
-    S-->>UI: summary and plan
+    S-->>UI: summary, plan and menu (shown by PlanReviewState)
 ```
