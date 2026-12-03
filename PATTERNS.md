@@ -7,7 +7,7 @@ considered and rejected. Each pattern is described by Name, Context, Problem, Fo
 Consequences and Known uses. The static structure of each pattern is shown in its UML class
 diagram; the dynamic behaviour is shown in the sequence diagrams of [UML.md](UML.md) (onboarding
 to the first plan: State, Adapter, Factory Method, Strategy, Builder) and
-[FUNCTIONAL_FLOW.md](FUNCTIONAL_FLOW.md) §8 (a workout feedback: Pipes & Filters, Command,
+[FUNCTIONAL_FLOW.md](FUNCTIONAL_FLOW.md) section 8 (a workout feedback: Pipes & Filters, Command,
 Memento).
 
 ## Governing rule
@@ -72,6 +72,7 @@ classDiagram
     }
     namespace application {
         class CoachSession
+        class PlanService
         class LLMClient {
             <<abstract>>
         }
@@ -86,6 +87,8 @@ classDiagram
     Tab --> CoachSession
     LLMClient <|-- OllamaAdapter
     Storage <|-- JsonStorage
+    CoachSession --> PlanService
+    PlanService --> LLMClient
     CoachSession --> Storage
     CoachSession --> TrainingPlan
 ```
@@ -133,7 +136,7 @@ classDiagram
         +see_professional: bool
     }
     AdaptationService --> AdaptationPipeline : run()
-    AdaptationPipeline o-- "3" AdaptationFilter : in order
+    AdaptationPipeline o-- "1..*" AdaptationFilter : in order
     AdaptationFilter <|-- SafetyFilter
     AdaptationFilter <|-- ScheduleFilter
     AdaptationFilter <|-- LoadFilter
@@ -170,8 +173,11 @@ classDiagram
     }
     class CoachState {
         <<abstract>>
-        +enter(session) CoachState
+        +enter(session) CoachState or None
         +handle(session, text)* CoachState
+    }
+    class AskingState {
+        <<abstract>>
     }
     CoachSession o-- CoachState : current state
     CoachState <|-- AskingState
@@ -183,7 +189,7 @@ classDiagram
 
 ### Strategy (Behavior)
 
-- **Context:** strength, fat-loss and endurance plans differ in split, rep ranges, set limits, rest
+- **Context:** strength, fat-loss and endurance plans differ in split, reps, set limits, rest
   times and progression.
 - **Problem:** a goal-based `if/else` would appear in three places: the plan skeleton, the Builder's
   limits and the adaptation guardrails.
@@ -193,13 +199,13 @@ classDiagram
   `EnduranceStrategy`. The plan service, the Builder and the adaptation filters only know the
   interface. `SplitStrategy` holds what the three goals share (Template Method). The Factory Method
   `StrategyFactory` selects the concrete Strategy from the user's goal at runtime.
-- **Consequences:** + a new goal is one new class; + each goal is tested alone; + the goal is a
+- **Consequences:** + the behaviour of a new goal is one new class; + each goal is tested alone; + the goal is a
   part of the services, not a subclass of them (no `StrengthPlanService`); + the plan service hands
   its Strategy object to the Builder, and the adaptation gets one from the same factory. − three classes instead of one
   function; − the profile is passed into every call, because a Strategy holds no data of its own
   (it needs no private fields of its callers). A lookup table per goal would not be enough: the
-  goals differ in behaviour, not only in numbers (endurance makes timed bouts longer, fat loss
-  shortens rests).
+  goals differ in behaviour, not only in numbers (fat loss shortens the rests in week 2, endurance
+  adds a set instead of a rep in week 3, strength raises the load once the reps reach their ceiling).
 - **Known uses:** the `key` function of Python's `sorted()` and Java's `Comparator`; the
   compression methods of Python's `zipfile` (stored, deflated, bzip2, lzma); hybrid sorting such as
   TimSort, which switches between insertion sort and merge sort.
@@ -255,9 +261,9 @@ classDiagram
     class AskingState {
         <<abstract>>
         +handle(session, text) CoachState
-        #prepare(session)*
-        #after_answer(session, key, value)
-        #finish(session)*
+        +prepare(session)*
+        +after_answer(session, key, value)
+        +finish(session)*
     }
     PlanCommand <|-- AdjustVolumeCommand
     PlanCommand <|-- SwapExerciseCommand
@@ -268,7 +274,9 @@ classDiagram
 ```
 
 `execute()` and `handle()` are the template methods; `_apply()`, `prepare()` and `finish()` are the
-primitive operations, `after_answer()` is a hook with an empty default.
+primitive operations, `after_answer()` is a hook with an empty default. In `SplitStrategy` (class
+hierarchy in the Strategy diagram), `add_progression_weeks()` is the template method and
+`_week_two()`, `_week_three()` and `_deload()` are hooks with a default that a goal may override.
 
 ### Command (Behavior) + Memento (Creational)
 
@@ -360,10 +368,10 @@ classDiagram
     }
     LLMClient <|-- OllamaAdapter
     LLMClient <|-- FakeLLMClient
-    OllamaAdapter --> ChatOllama : adaptee
-    OnboardingService --> LLMClient : target
-    PlanService --> LLMClient : target
-    AdaptationService --> LLMClient : target
+    OllamaAdapter --> ChatOllama : Adapter → Adaptee
+    OnboardingService --> LLMClient : Client → Target
+    PlanService --> LLMClient : Client → Target
+    AdaptationService --> LLMClient : Client → Target
 ```
 
 ### Factory Method (Creational)
@@ -384,8 +392,8 @@ classDiagram
     and the tests name a concrete Strategy;
   - one concrete creator instead of an abstract one, because there is one product family.
 - **Consequences:** + the plan service, the Builder and the adaptation never name a concrete
-  Strategy (decoupling of implementation and usage); + a new goal is one class plus one line in
-  the lookup; ~ the constructors of the concrete Strategies are hidden behind `create()`. − it
+  Strategy (decoupling of implementation and usage); + a new goal is one new class plus its
+  registration in the lookup; ~ the constructors of the concrete Strategies are hidden behind `create()`. − it
   requires the `PlanningStrategy` interface.
 - **Known uses:** LangChain's `init_chat_model()` returns the chat model class for a provider name;
   Python's `pathlib.Path()` returns a `WindowsPath` or a `PosixPath` depending on the system; Java's
@@ -400,13 +408,13 @@ classDiagram
     class PlanningStrategy {
         <<abstract>>
     }
-    StrategyFactory ..> PlanningStrategy : creates
+    StrategyFactory ..> PlanningStrategy : creates (Creator → Product)
     PlanningStrategy <|-- SplitStrategy
     SplitStrategy <|-- StrengthStrategy
     SplitStrategy <|-- FatLossStrategy
     SplitStrategy <|-- EnduranceStrategy
-    PlanService --> StrategyFactory
-    AdaptationService --> StrategyFactory
+    PlanService --> StrategyFactory : create(profile)
+    AdaptationService --> StrategyFactory : create(profile)
 ```
 
 ### Builder (Creational)
@@ -420,7 +428,8 @@ classDiagram
   `add_session()` and `add_exercise()`, and `build()`, which returns the Product, the
   `TrainingPlan`. Two Directors drive the same steps: the plan service (LLM draft) and the
   Strategy (fallback week, weeks 2-4). `build()` is the only way to create a new plan (a saved plan is only loaded again); it checks the
-  schema, the allowed exercises, the weekly volume and the structure. There is one concrete
+  exercise ids and numbers, the allowed exercises, the weekly volume and the structure (the schema
+  of the LLM output is checked before, by the adapter). There is one concrete
   Builder, so there is no abstract Builder interface.
 - **Consequences:** + both creation paths share one validation, which also answers how the parts
   are known to be correctly configured: a wrong combination fails in `build()`; + construction is isolated from the
@@ -440,7 +449,7 @@ classDiagram
     }
     PlanService ..> TrainingPlanBuilder : Director (LLM draft)
     SplitStrategy ..> TrainingPlanBuilder : Director (fallback, weeks 2-4)
-    TrainingPlanBuilder ..> TrainingPlan : builds and validates
+    TrainingPlanBuilder ..> TrainingPlan : builds and validates (Builder → Product)
 ```
 
 ### Composite (Behavior)
@@ -468,6 +477,18 @@ classDiagram
         <<abstract>>
         +total_sets()* int
     }
+    class Week {
+        <<Composite>>
+        +total_sets() int
+    }
+    class Session {
+        <<Composite>>
+        +total_sets() int
+    }
+    class PlannedExercise {
+        <<Leaf>>
+        +total_sets() int
+    }
     PlanComponent <|-- Week
     PlanComponent <|-- Session
     PlanComponent <|-- PlannedExercise
@@ -482,12 +503,13 @@ classDiagram
 
 - **Context:** a local LLM sometimes returns invalid structured output or is not running at all.
 - **Problem:** a failed model call must not stop the application or let an invalid result through.
-- **Forces:** most failures are transient and a second attempt with the error often succeeds; the
+- **Forces:** a failure can be temporary (a malformed answer, a model that is still loading), and a retry that names the error gives the model a chance to correct itself; the
   user should not wait for endless attempts; the result must always be valid.
 - **Solution:** each structured LLM step gets at most 3 attempts, each retry re-prompted with the
   specific error (`with_retries()` in `application/retry.py`); after the last failure a deterministic
-  fallback produces the result (fixed questions, rule-based plan, template text).
-  See [FUNCTIONAL_FLOW.md](FUNCTIONAL_FLOW.md) §0.
+  fallback produces the result (fixed questions, rule-based plan). The free-text steps (summary,
+  explanation) get one attempt, then a template text. See [FUNCTIONAL_FLOW.md](FUNCTIONAL_FLOW.md)
+  section 0.
 - **Consequences:** + the application works with the model switched off; + every final plan is
   valid (100 % in the validity metric). − every LLM step needs a path without the LLM; − a
   failing step costs up to three model calls before the fallback.
@@ -531,8 +553,9 @@ pattern, while the behaviour stayed the same (the scenario tests check the same 
 first (e.g. the goal-based `if/else` appeared in three places), then a pattern was chosen whose
 structure separates exactly that responsibility (interchangeable goals → Strategy, scattered
 mode checks → State, LangChain details in the rules → Adapter). Each step was one structural
-change in its own commit, with unit and scenario tests written for the rules it moved, and the
-application kept working between the steps. That the behaviour was preserved is measured: the
+change in its own commit, with unit tests for the code it moved, and the whole test suite passed
+after every step. The scenario tests for the adaptation rules were written before the adaptation
+step and pass since that step (`ceac8ca`). That the behaviour was preserved is measured: the
 adaptation safety rate is 420 of 420 on both the baseline and the final version
 ([METRICS.md](METRICS.md)). Later features were added in their own commits, separate from the
 refactoring: the redesigned web UI with the plan panel (`db2e923`) and the confirmation step in
@@ -552,13 +575,13 @@ the application.
 |---|---|
 | **Singleton** | It provides exactly one globally accessible instance. Each object is created in `main.py` (one set per session) and passed in; a global access point would prevent replacing `OllamaAdapter` with `FakeLLMClient` in tests. |
 | **Abstract Factory** | It creates families of related objects. There is one provider family (Ollama); a second provider would be one new `LLMClient` class, not a family of related objects. |
-| **Prototype** | It creates objects whose classes are only known at runtime by copying. All classes and fields are fixed Pydantic models. |
-| **Flyweight** | It shares the common (intrinsic) state of many objects through a factory and passes the differences (extrinsic state) in. The catalog has 51 exercises, loaded once; a plan refers to them by `exercise_id` and keeps only its own values (sets, reps, load, rest and the copied load type). With so few objects a Flyweight factory would not pay off. |
+| **Prototype** | It creates objects whose classes are only known at runtime by copying. All classes and their fields are known when the code is written (the data are Pydantic models), so they are created directly. |
+| **Flyweight** | It shares the common (intrinsic) state of many objects through a factory and passes the differences (extrinsic state) in. The catalog has 51 exercises, read from one JSON file; a plan refers to them by `exercise_id` and keeps only its own values (sets, reps, load, rest and the copied load type). With so few objects a Flyweight factory would not pay off. |
 | **Decorator** | It combines optional behaviours at runtime. The behaviours are not combined: each goal is one Strategy and each rule one filter. |
 | **Visitor** | It adds operations to a structure of classes with different interfaces. All parts of the Composite share one interface, so the operations live in the Composite. |
 | **Broker** | It coordinates independent components in a distributed system. The application is a single local process. |
 | **Master-Slave** | It splits work into identical sub-tasks that run in parallel. The adaptation steps (safety, schedule, load) are different from each other and need no parallel work. |
-| **Client-Server** | It serves many distributed clients from a shared service. Gradio's web server and Ollama run locally as frameworks; the application has one user and no shared service of its own. |
+| **Client-Server** | It serves many distributed clients from a shared service. Gradio's web server and the local Ollama server are third-party components the application uses; it has one user and offers no shared service of its own. |
 | **MVC** | Its goals (domain logic independent of the user interface, several views) are met by Layers and State: the CLI and the web UI are two views, the plan panel (`plan_view.py`) reads the model's state, and the current State interprets the input. A Controller per view and change notifications are not needed, because the page is redrawn after every input. |
 | **MVP** | A Presenter updates its View explicitly. With one page and no presentation logic beyond rendering the plan, a Presenter would only forward calls. |
 | **MVVM** | It keeps the View in sync with a ViewModel through data binding. Gradio has no binding to a model object, and the panel is re-rendered after each input. |
