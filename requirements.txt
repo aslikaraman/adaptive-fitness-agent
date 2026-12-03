@@ -1,5 +1,7 @@
 # Runtime dependencies (pinned to the tested versions)
 langchain==1.5.0
 langchain-ollama==1.1.0
+langchain-core==1.8.1   # imported directly (the agent's @tool decorator)
+httpx==0.28.1           # used by langchain-ollama; its ConnectError is used in the tests
 pydantic==2.14.3
 gradio==6.32.0
