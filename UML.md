@@ -4,7 +4,7 @@
 
 Drawn from the code (checked against `pyreverse -o puml -p fitness_agent fitness_agent`). Each
 pattern also has its own small class diagram in [PATTERNS.md](PATTERNS.md); the sequence of a
-workout feedback is in [FUNCTIONAL_FLOW.md](FUNCTIONAL_FLOW.md) §8.
+workout feedback is in [FUNCTIONAL_FLOW.md](FUNCTIONAL_FLOW.md) section 8.
 
 ## Class diagram: the main classes
 
@@ -99,8 +99,10 @@ classDiagram
 ## Sequence diagram: onboarding to the first plan
 
 The path after the user confirms the onboarding answers (`OnboardingState.finish()`,
-`PlanService.generate()`). The LLM steps follow the retry rule: at most 3 attempts, then the
-deterministic fallback.
+`PlanService.generate()`), when the profile can be read. The structured LLM steps (profile, plan
+draft) get at most 3 attempts, then the deterministic fallback; the plan summary gets one attempt,
+then a template. If the profile cannot be read, the fixed onboarding questions follow instead
+(FUNCTIONAL_FLOW.md section 3).
 
 ```mermaid
 sequenceDiagram
@@ -132,7 +134,7 @@ sequenceDiagram
     loop at most 3 attempts
         P->>L: generate_plan(profile, constraints, pool, previous_error)
         L-->>P: PlanDraft (week 1: exercise ids)
-        P->>B: start_week, add_session, add_exercise (numbers from St.prescribe)
+        P->>B: start_week, add_session, add_exercise (numbers from PlanningStrategy.prescribe)
         P->>St: add_progression_weeks(builder, profile)
         P->>B: build()
         B-->>P: TrainingPlan, or PlanValidationError
