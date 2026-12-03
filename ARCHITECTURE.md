@@ -7,9 +7,9 @@ The application is split into four layers. Each layer is a subpackage of `fitnes
 ```mermaid
 flowchart TD
     I["interface/<br/>thin CLI + web chat UI,<br/>composition root (main.py)"]
-    INF["infrastructure/<br/>OllamaAdapter, LangChain agent, prompts, JSON storage"]
+    INF["infrastructure/<br/>OllamaAdapter, LangChain agent, prompts,<br/>JSON storage and catalog loader"]
     A["application/<br/>services, CoachSession State machine,<br/>interfaces LLMClient, CoachAgent, Storage, CatalogLoader"]
-    D["domain/<br/>models and rules (no LangChain)"]
+    D["domain/<br/>models and rules<br/>(no LangChain or Ollama)"]
     I --> INF
     I --> A
     I --> D
@@ -18,7 +18,7 @@ flowchart TD
     A --> D
 ```
 
-An arrow means "may import". No arrow points outward: `domain` imports nothing from the other
+An arrow means "may import". No arrow points upward: `domain` imports nothing from the other
 layers, and `application` never imports `infrastructure` or `interface`.
 
 ## Layers
@@ -35,9 +35,10 @@ does not tie the domain to an LLM.
 
 ## Dependency rule
 
-**Dependencies point inward only.** This is the Dependency Inversion Principle from SOLID: the
-application layer (high-level policy) does not depend on Ollama, LangChain or JSON files (low-level
-details). Both depend on an abstraction that the application layer owns:
+**Dependencies point downward only** (from a higher layer to a lower one). For the external details
+this uses the Dependency Inversion Principle from SOLID: the application layer (high-level policy)
+does not depend on Ollama, LangChain or JSON files (low-level details). Both depend on an
+abstraction that the application layer owns:
 
 ```text
 application.LLMClient (abstract)  ◄── implements ──  infrastructure.OllamaAdapter
@@ -46,7 +47,7 @@ application.LLMClient (abstract)  ◄── implements ──  infrastructure.Ol
 ```
 
 Because the interfaces live in `application/`, the arrow from `infrastructure` to `application` points
-inward, even though the call at runtime goes from the application to Ollama.
+downward, even though the call at runtime goes from the application to Ollama.
 
 **Interfaces** are abstract base classes (`abc.ABC` with `@abstractmethod`), not `typing.Protocol`:
 the "implements" relation is explicit in the code, it appears as inheritance in the class diagram
@@ -69,8 +70,9 @@ storage instead.
 - **State:** the Strategies and the filters keep no state between calls, and a
   `TrainingPlanBuilder` lives only for the construction of one plan.
   The state lives in the data (`TrainingPlan`, `UserProfile`), in `Storage` (the JSON files) and in two
-  application objects: `CoachSession` (the current state of the conversation, with the onboarding answers collected so far) and `AdaptationService`
-  (the undo history, kept in memory for the running session).
+  application objects: `CoachSession` (the current state of the conversation, with the onboarding
+  answers collected so far) and `AdaptationService` (the undo history, kept in memory for the
+  running session).
 - **Black boxes:** a layer is used only through its public classes and interfaces. The
   application knows `LLMClient`, not `ChatOllama`; the CLI and the web UI send input only
   through `CoachSession.handle()`. For display only, the web UI also reads `session.plan` and
@@ -79,7 +81,7 @@ storage instead.
 
 ## How the rule is enforced
 
-The rule is checked automatically by [import-linter](https://github.com/seddonym/import-linter); the
+The rule is checked automatically by import-linter; the
 contracts are in `pyproject.toml`:
 
 1. **Layers contract:** `interface > infrastructure > application > domain`. A lower layer may not
@@ -99,8 +101,8 @@ from `pydeps` are the coupling metric (METRICS.md).
 
 | New … | Goes into | Why |
 |---|---|---|
-| goal (e.g. mobility) | new Strategy class in `domain/` + register it in `StrategyFactory` | business rule |
+| goal (e.g. mobility) | new Strategy class in `domain/` + register it in `StrategyFactory`; the goal's name is also added to `Goal` in `domain/models.py`, to the two goal questions in `application/states.py` (free text and fixed) and to the profile prompt in `infrastructure/prompts.py` (METRICS.md) | business rule |
 | adaptation rule | new `AdaptationFilter` subclass in its own module in `domain/`, passed in `main.py` together with the existing filters (`AdaptationService(..., pipeline=AdaptationPipeline([...]))`); the default order Safety → Schedule → Load in `domain/adaptation.py` cannot import a filter from its own module without a circular import (METRICS.md) | business rule |
 | LLM provider (e.g. Groq) | new class in `infrastructure/` implementing `LLMClient`; switch it in `main.py` | external detail |
 | storage format | new class in `infrastructure/` implementing `Storage`; switch it in `main.py` | external detail |
-| menu option or question | in `application/states.py`: a new branch in `PlanReviewState.handle()` (plus a new state if the option needs its own dialogue), or a new `Question` for the onboarding; the CLI and the web UI only pass input to `CoachSession` (a new menu option also gets a quick button in `web.py`) | conversation flow |
+| menu option or question | in `application/states.py`: a new branch in `PlanReviewState.handle()` (plus a new state if the option needs its own dialogue), or a new `Question` for the onboarding (a question for a new profile value also needs the field in `UserProfile` and a line in the profile prompt); the CLI and the web UI only pass input to `CoachSession` (a new menu option also gets a quick button in `web.py`) | conversation flow |
