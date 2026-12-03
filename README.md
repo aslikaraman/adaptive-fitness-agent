@@ -8,7 +8,7 @@ training plan, asks about past workouts and adapts the plan to the answers.
 ## Requirements
 
 - Python 3.11+ (tested with 3.12)
-- Ollama running locally
+- [Ollama](https://ollama.com) running locally
 - About 8 GB free disk space: `qwen3` is a ~5 GB download, `qwen3:4b` ~2.5 GB
 
 ## Setup
