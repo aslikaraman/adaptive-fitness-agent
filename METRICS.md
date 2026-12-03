@@ -5,7 +5,7 @@
 Five evaluation metrics (scalability, cohesion, coupling, testability, documentation) and two
 metrics of our own, measured on the naive baseline (git tag `v0-baseline`, one file `coach.py`)
 and on the final version (`main`).
-Measured on 2026-12-01. Every number can be reproduced with the commands under each section.
+Every number can be reproduced with the commands under each section.
 
 **What is compared:** both versions share the same core: the same onboarding questions, the same
 adaptation rules and the same terminal flow. The final version has a few features the baseline
@@ -17,8 +17,8 @@ size numbers below, but not of the behaviour that is compared.
 
 | Metric | Baseline | Final |
 |---|---|---|
-| **Scalability:** new goal | 1 file, 4 places edited, one of them a new branch inside `run()` | +1 file, 4 files with one-line registrations or texts, no existing logic changed |
-| **Scalability:** new adaptation rule | a new block inside `run()` | +1 file, 1 line in the composition root, domain unchanged |
+| **Scalability:** new goal | 1 file, 4 places edited, one of them a new branch inside `run()` | +1 file, 4 files with small registrations or texts (one or two lines each), no existing logic changed |
+| **Scalability:** new adaptation rule | a new block inside `run()` | +1 file, the pipeline set up in the composition root, domain unchanged |
 | **Cohesion:** classes / max. cyclomatic complexity | 1 class / F (270) | 57 classes / C (19) |
 | **Cohesion:** average complexity per function | F (69.2) | A (2.8) |
 | **Coupling:** broken layer rules | not applicable (one module) | 0 of 2 contracts broken, 0 upward imports |
@@ -40,12 +40,12 @@ discarded.
 
 | | Final: files added | Final: files modified | Baseline |
 |---|---|---|---|
-| New goal | `domain/mobility.py` (24 lines, a new Strategy) | `models.py` (goal list), `strategies.py` (one line in the factory's lookup), `states.py` (two question texts), `prompts.py` (one prompt line) | `coach.py`: goal list, question text, prompt text, and a new `elif` branch inside the 600-line `run()` method |
-| New rule | `domain/deload_week_filter.py` (13 lines, a new filter) | `interface/main.py` (the pipeline is set up in the composition root) | `coach.py`: a new block between the existing rule blocks inside `run()` |
+| New goal | `domain/mobility.py` (a new Strategy class) | `models.py` (goal list), `strategies.py` (an import and one line that registers it in the factory's lookup), `states.py` (two question texts), `prompts.py` (one prompt line) | `coach.py`: goal list, question text, prompt text, and a new `elif` branch inside the 600-line `run()` method |
+| New rule | `domain/deload_week_filter.py` (a new filter class) | `interface/main.py` (the pipeline with the new filter is set up in the composition root) | `coach.py`: a new block between the existing rule blocks inside `run()` |
 
 **Reading:** in the final version the new behaviour lives in new classes, and the existing classes
 only get registrations and texts; in the baseline every change edits the one method that holds
-all behaviour. The four one-line edits for a goal show the limit of the Open/Closed design: the
+all behaviour. The four small edits for a goal show the limit of the Open/Closed design: the
 list of goals is data that several layers read (the model, the questions, the prompt).
 
 **Finding during the experiment:** a new filter cannot be added to the default filter list in
@@ -63,15 +63,16 @@ Measured with `cohesion` (share of instance attributes each method uses) and `ra
 | Cyclomatic complexity, average | F (69.2) | A (2.8) |
 | Cyclomatic complexity, maximum | F (270), `FitnessCoach.run()` | C (19), `UserProfile`'s input validator |
 | Blocks (classes, functions) above B | 2 of 5 | 2 of 290 |
-| Maintainability index | C (0.0) | all 29 modules A (lowest 20.8) |
-| Class cohesion (`cohesion`) | 78 % for the one class | 65.7 % average, 66.7 % median, over the 33 classes with instance state; 12 of them 100 % |
+| Maintainability index | C (0.0) | all modules A (lowest 20.8) |
+| Class cohesion (`cohesion`) | 78 % for the one class | 65.7 % average, 66.7 % median, over the 33 classes with a value above 0 %; 12 of them 100 % |
 
 **Reading the cohesion number:** the baseline's 78 % looks good but only because one 600-line
 method touches all eight attributes; the tool rewards a God Object here. The cyclomatic complexity
 shows the real difference: one method with 270 paths against small methods with 2.8 paths on
 average. `cohesion` also counts class constants (e.g. the Strategies' tables) as attributes,
-which lowers the value of the Strategy classes; stateless classes (interfaces, filters,
-exceptions) have no value at all and are left out.
+which lowers the value of the Strategy classes. The 24 classes it scores 0 % have no instance
+attributes the tool can see (interfaces, the filters, exceptions, data classes, `PlanReviewState`,
+`StrengthStrategy`) and are left out.
 
 ```bash
 radon cc -a -s fitness_agent        radon mi -s fitness_agent
@@ -86,7 +87,7 @@ Measured with import-linter (the layer contracts in `pyproject.toml`) and the im
 | | Baseline | Final |
 |---|---|---|
 | Layer contracts | not applicable | 2 kept, 0 broken |
-| Imports pointing outward (to a higher layer) | – | 0 |
+| Imports pointing upward (to a higher layer) | – | 0 |
 | Modules / internal import edges | 1 / 0 | 29 / 95 |
 | Average fan-out per module | – | 3.3 (max. 11: `interface/main.py`, the composition root) |
 | Highest fan-in | – | 20: `domain/models.py` |
@@ -121,7 +122,7 @@ How clearly each pattern can be communicated through UML class and sequence diag
 - Patterns in PATTERNS.md with a file and class reference: **11 of 11**.
 - Patterns with a UML snippet: **11 of 11** (a class diagram per pattern in PATTERNS.md; Command
   and Memento share one). [UML.md](UML.md) adds the class diagram of the main classes and the
-  sequence diagram from onboarding to the first plan; FUNCTIONAL_FLOW.md §8 has the sequence of a
+  sequence diagram from onboarding to the first plan; FUNCTIONAL_FLOW.md section 8 has the sequence of a
   workout feedback.
 - Diagrams against the code: all 37 inheritance arrows of the class diagrams match the code
   (checked automatically).
