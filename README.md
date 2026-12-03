@@ -8,7 +8,7 @@ training plan, asks about past workouts and adapts the plan to the answers.
 ## Requirements
 
 - Python 3.11+ (tested with 3.12)
-- [Ollama](https://ollama.com) running locally
+- Ollama running locally
 - About 8 GB free disk space: `qwen3` is a ~5 GB download, `qwen3:4b` ~2.5 GB
 
 ## Setup
@@ -81,9 +81,8 @@ The git tag `v0-baseline` holds a deliberately naive single-file version of the 
 if/else mode handling, copy-pasted prompts) with the same questions and adaptation rules, in the
 terminal only. **It is not the submission**: it is the "before" version for the metrics and the
 source of the anti-pattern examples, and it is not part of the `main` branch (so it is not in a
-download of `main`). View it on GitHub
-([v0-baseline](https://github.com/aslikaraman/adaptive-fitness-agent/tree/v0-baseline)) or download
-it into its own folder (works from any directory, also without a git clone):
+download of `main`). View it on GitHub under the tag `v0-baseline`, or download it into its own
+folder (works from any directory, also without a git clone):
 
 ```bash
 git clone --branch v0-baseline https://github.com/aslikaraman/adaptive-fitness-agent.git afa-baseline
